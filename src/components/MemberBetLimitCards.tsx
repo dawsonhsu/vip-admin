@@ -10,7 +10,7 @@ import {
 } from '@/data/mockData';
 
 const sourceLabels: Record<MemberBetLimitSource, string> = { member: '會員', admin: '後台' };
-const actionLabels: Record<MemberBetLimitAction, string> = { set: '設定', modify: '修改', cancel: '取消' };
+const actionLabels: Record<MemberBetLimitAction, string> = { modify: '修改', cancel: '取消' };
 const formatAmount = (amount: number | null) => amount === null
   ? '-'
   : `₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -42,11 +42,11 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
   const [logOpen, setLogOpen] = useState(false);
   const [logPage, setLogPage] = useState(1);
   const [form] = Form.useForm<BetLimitFormValues>();
-  const isSet = limit.amount !== null;
+  const isOn = limit.amount !== null;
 
   const openModal = (nextMode: MemberBetLimitAction) => {
     form.resetFields();
-    form.setFieldsValue({ amount: nextMode === 'modify' ? limit.amount ?? undefined : undefined, reason: '' });
+    form.setFieldsValue({ amount: nextMode === 'modify' ? limit.amount ?? undefined : undefined, reason: '' }); // 關閉時修改不帶值
     setMode(nextMode);
   };
 
@@ -73,7 +73,7 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
     setLogs([...getMemberBetLimitLogs(uid)]);
     setLogPage(1);
     setMode(null);
-    message.success(mode === 'cancel' ? '已取消每日投注上限' : `每日投注上限已${actionLabels[mode]}`);
+    message.success(mode === 'cancel' ? '每日投注上限已關閉' : '每日投注上限已修改');
   };
 
   return (
@@ -84,7 +84,7 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
         title={(
           <Space size={6}>
             每日投注上限
-            <Tooltip title="會員設定後當日不可修改；後台修改不受此限制，立即生效">
+            <Tooltip title="會員自行設定或調整後當日不可再調整；後台修改立即生效，且不影響會員當日可否調整">
               <InfoCircleOutlined tabIndex={0} aria-label="每日投注上限設定說明" style={{ color: '#999' }} />
             </Tooltip>
           </Space>
@@ -92,19 +92,15 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
         extra={(
           <Space>
             <Button data-e2e-id="member-detail-bet-limit-log-btn" size="small" icon={<HistoryOutlined />} onClick={() => setLogOpen(true)}>變更紀錄</Button>
-            {isSet ? (
-              <>
-                <Button data-e2e-id="member-detail-bet-limit-edit-btn" size="small" onClick={() => openModal('modify')}>修改</Button>
-                <Button data-e2e-id="member-detail-bet-limit-cancel-btn" size="small" danger onClick={() => openModal('cancel')}>取消上限</Button>
-              </>
-            ) : (
-              <Button data-e2e-id="member-detail-bet-limit-set-btn" size="small" type="primary" onClick={() => openModal('set')}>設定</Button>
+            <Button data-e2e-id="member-detail-bet-limit-edit-btn" size="small" onClick={() => openModal('modify')}>修改</Button>
+            {isOn && (
+              <Button data-e2e-id="member-detail-bet-limit-cancel-btn" size="small" danger onClick={() => openModal('cancel')}>取消</Button>
             )}
           </Space>
         )}
       >
         <Descriptions size="small" bordered column={{ xs: 1, sm: 2, md: 2, lg: 4 }}>
-          <Descriptions.Item label="狀態">{isSet ? '已設定' : '未設定'}</Descriptions.Item>
+          <Descriptions.Item label="狀態">{isOn ? '開啟' : '關閉'}</Descriptions.Item>
           <Descriptions.Item label="每日上限">{formatAmount(limit.amount)}</Descriptions.Item>
           <Descriptions.Item label="設定來源">{limit.source ? sourceLabels[limit.source] : '-'}</Descriptions.Item>
           <Descriptions.Item label="最後設定時間">{limit.updatedAt ?? '-'}</Descriptions.Item>
@@ -131,12 +127,12 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
 
       <Modal
         data-e2e-id="member-detail-bet-limit-modal"
-        title={mode === 'cancel' ? '取消每日投注上限' : `${mode === 'modify' ? '修改' : '設定'}每日投注上限`}
+        title={mode === 'cancel' ? '取消每日投注上限' : '修改每日投注上限'}
         open={mode !== null}
         onCancel={() => setMode(null)}
         onOk={() => form.submit()}
-        okText={mode === 'cancel' ? '確認取消上限' : '儲存'}
-        cancelText="取消"
+        okText={mode === 'cancel' ? '確認取消' : '儲存'}
+        cancelText={mode === 'cancel' ? '返回' : '取消'}
         okButtonProps={{ danger: mode === 'cancel' }}
       >
         <Form form={form} layout="vertical" onFinish={save}>

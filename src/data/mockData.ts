@@ -1517,11 +1517,11 @@ export function appendMemberCapabilityLog(uid: string, log: MemberCapabilityLog)
 
 // ==================== 每日投注上限（僅 mock 設定，與能力鎖獨立） ====================
 export type MemberBetLimitSource = 'member' | 'admin';
-export type MemberBetLimitAction = 'set' | 'modify' | 'cancel';
+export type MemberBetLimitAction = 'modify' | 'cancel';
 
 export interface MemberBetLimit {
   uid: string;
-  amount: number | null;
+  amount: number | null; // null = 狀態關閉（從未設定或已取消）
   source: MemberBetLimitSource | null; // 從未設定時沒有來源
   updatedAt: string | null; // GMT+8，YYYY-MM-DD HH:mm:ss
 }
@@ -1550,14 +1550,14 @@ function ensureBetLimitSeed() {
     {
       uid: 'U10020',
       logs: [
-        { createdAt: '2026-04-27 09:00:00', source: 'member', action: 'set', beforeAmount: null, afterAmount: 3000, reason: '' },
+        { createdAt: '2026-04-27 09:00:00', source: 'member', action: 'modify', beforeAmount: null, afterAmount: 3000, reason: '' },
         { createdAt: '2026-04-28 10:00:00', source: 'member', action: 'modify', beforeAmount: 3000, afterAmount: 5000, reason: '' },
       ],
     },
     {
       uid: 'U10033',
       logs: [
-        { createdAt: '2026-04-27 09:30:00', source: 'member', action: 'set', beforeAmount: null, afterAmount: 10000, reason: '' },
+        { createdAt: '2026-04-27 09:30:00', source: 'member', action: 'modify', beforeAmount: null, afterAmount: 10000, reason: '' },
         { createdAt: '2026-04-28 08:30:00', source: 'member', action: 'modify', beforeAmount: 10000, afterAmount: 8000, reason: '' },
         { createdAt: '2026-04-28 11:00:00', source: 'admin', action: 'modify', beforeAmount: 8000, afterAmount: 6000, reason: '依會員申請調整每日投注上限（模擬資料）' },
       ],
