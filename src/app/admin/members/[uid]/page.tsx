@@ -29,6 +29,7 @@ import {
 import { gameStats, inviteStats, personalStats, gameTypes, type GameStat, type GameType, type InviteStat, type PersonalStat } from '@/data/memberStatsData';
 import { getTurnoverDetailsByUid, SLOT_PROVIDERS, TURNOVER_SOURCES, type TurnoverDetailItem, type TurnoverSource, type VenueRestrictionItem } from '@/data/turnoverDetailData';
 import RecalcButton from '@/components/RecalcButton';
+import MemberBetLimitCards from '@/components/MemberBetLimitCards';
 
 const { Title, Text } = Typography;
 
@@ -2443,6 +2444,8 @@ export default function MemberDetailPage() {
             size="small"
           />
         </Card>
+
+        <MemberBetLimitCards key={member.uid} uid={member.uid} operator={currentOperator} />
 
         <Card size="small" title="手動鎖操作歷史">
           <Table

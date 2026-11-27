@@ -1515,6 +1515,98 @@ export function appendMemberCapabilityLog(uid: string, log: MemberCapabilityLog)
   list.unshift(log);
 }
 
+// ==================== 每日投注上限（僅 mock 設定，與能力鎖獨立） ====================
+export type MemberBetLimitSource = 'member' | 'admin';
+export type MemberBetLimitAction = 'set' | 'modify' | 'cancel';
+
+export interface MemberBetLimit {
+  uid: string;
+  amount: number | null;
+  source: MemberBetLimitSource | null; // 從未設定時沒有來源
+  updatedAt: string | null; // GMT+8，YYYY-MM-DD HH:mm:ss
+}
+
+export interface MemberBetLimitLog {
+  id: string;
+  uid: string;
+  createdAt: string; // GMT+8，YYYY-MM-DD HH:mm:ss
+  source: MemberBetLimitSource;
+  operator: string;
+  action: MemberBetLimitAction;
+  beforeAmount: number | null;
+  afterAmount: number | null;
+  reason: string;
+}
+
+// 與 capability states/logs 相同：模組內 Map，整頁重新整理後回復 seed。
+const _memberBetLimits = new Map<string, MemberBetLimit>();
+const _memberBetLimitLogs = new Map<string, MemberBetLimitLog[]>();
+let _betLimitSeedDone = false;
+
+function ensureBetLimitSeed() {
+  if (_betLimitSeedDone) return;
+  _betLimitSeedDone = true;
+  const seeds: Array<{ uid: string; logs: Array<Omit<MemberBetLimitLog, 'id' | 'uid' | 'operator'>> }> = [
+    {
+      uid: 'U10020',
+      logs: [
+        { createdAt: '2026-04-27 09:00:00', source: 'member', action: 'set', beforeAmount: null, afterAmount: 3000, reason: '' },
+        { createdAt: '2026-04-28 10:00:00', source: 'member', action: 'modify', beforeAmount: 3000, afterAmount: 5000, reason: '' },
+      ],
+    },
+    {
+      uid: 'U10033',
+      logs: [
+        { createdAt: '2026-04-27 09:30:00', source: 'member', action: 'set', beforeAmount: null, afterAmount: 10000, reason: '' },
+        { createdAt: '2026-04-28 08:30:00', source: 'member', action: 'modify', beforeAmount: 10000, afterAmount: 8000, reason: '' },
+        { createdAt: '2026-04-28 11:00:00', source: 'admin', action: 'modify', beforeAmount: 8000, afterAmount: 6000, reason: '依會員申請調整每日投注上限（模擬資料）' },
+      ],
+    },
+    { uid: 'U10001', logs: [] },
+  ];
+
+  for (const seed of seeds) {
+    const latest = seed.logs[seed.logs.length - 1];
+    _memberBetLimits.set(seed.uid, {
+      uid: seed.uid,
+      amount: latest?.afterAmount ?? null,
+      source: latest?.source ?? null,
+      updatedAt: latest?.createdAt ?? null,
+    });
+    _memberBetLimitLogs.set(seed.uid, seed.logs.map((log, index) => ({
+      ...log,
+      id: `bet-limit-${seed.uid}-${index}`,
+      uid: seed.uid,
+      operator: log.source === 'member' ? getMemberByUid(seed.uid)!.account : 'darren@filbetph.com',
+    })).reverse());
+  }
+}
+
+export function getMemberBetLimit(uid: string): MemberBetLimit {
+  ensureBetLimitSeed();
+  if (!_memberBetLimits.has(uid)) {
+    _memberBetLimits.set(uid, { uid, amount: null, source: null, updatedAt: null });
+  }
+  return _memberBetLimits.get(uid)!;
+}
+
+export function setMemberBetLimit(uid: string, next: MemberBetLimit) {
+  ensureBetLimitSeed();
+  _memberBetLimits.set(uid, { ...next, uid });
+}
+
+export function getMemberBetLimitLogs(uid: string): MemberBetLimitLog[] {
+  ensureBetLimitSeed();
+  if (!_memberBetLimitLogs.has(uid)) {
+    _memberBetLimitLogs.set(uid, []);
+  }
+  return _memberBetLimitLogs.get(uid)!;
+}
+
+export function appendMemberBetLimitLog(uid: string, log: MemberBetLimitLog) {
+  getMemberBetLimitLogs(uid).unshift({ ...log, uid });
+}
+
 export function getActiveRestrictedCapabilityKeys(uid: string, now: dayjs.Dayjs = dayjs()): string[] {
   return getMemberCapabilityStates(uid)
     .filter(s => s.restricted && (!s.restrictedUntil || dayjs(s.restrictedUntil).isAfter(now)))
