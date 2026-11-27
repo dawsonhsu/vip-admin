@@ -2431,6 +2431,8 @@ export default function MemberDetailPage() {
           message={bannerMessage}
         />
 
+        <MemberBetLimitCards key={member.uid} uid={member.uid} operator={currentOperator} />
+
         <Card
           size="small"
           title="功能限制總覽"
@@ -2444,8 +2446,6 @@ export default function MemberDetailPage() {
             size="small"
           />
         </Card>
-
-        <MemberBetLimitCards key={member.uid} uid={member.uid} operator={currentOperator} />
 
         <Card size="small" title="手動鎖操作歷史">
           <Table

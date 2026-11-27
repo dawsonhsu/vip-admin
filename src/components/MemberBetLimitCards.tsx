@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button, Card, Descriptions, Form, Input, InputNumber, Modal, Space, Table, Tooltip, message } from 'antd';
-import { InfoCircleOutlined } from '@ant-design/icons';
+import { HistoryOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import {
   appendMemberBetLimitLog, getMemberBetLimit, getMemberBetLimitLogs, setMemberBetLimit,
@@ -18,11 +18,16 @@ const formatAmount = (amount: number | null) => amount === null
 const logColumns: ColumnsType<MemberBetLimitLog> = [
   { title: '時間', dataIndex: 'createdAt', width: 180 },
   { title: '來源', dataIndex: 'source', width: 80, render: (source: MemberBetLimitSource) => sourceLabels[source] },
-  { title: '操作人', dataIndex: 'operator', width: 200 },
+  { title: '操作人', dataIndex: 'operator', width: 180 },
   { title: '操作', dataIndex: 'action', width: 80, render: (action: MemberBetLimitAction) => actionLabels[action] },
   { title: '修改前', dataIndex: 'beforeAmount', width: 140, render: formatAmount },
   { title: '修改後', dataIndex: 'afterAmount', width: 140, render: formatAmount },
-  { title: '原因', dataIndex: 'reason', render: (reason: string) => reason || '-' },
+  {
+    title: '原因',
+    dataIndex: 'reason',
+    onCell: () => ({ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }),
+    render: (reason: string) => reason || '-',
+  },
 ];
 
 interface BetLimitFormValues {
@@ -34,6 +39,7 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
   const [limit, setLimit] = useState(() => ({ ...getMemberBetLimit(uid) }));
   const [logs, setLogs] = useState(() => [...getMemberBetLimitLogs(uid)]);
   const [mode, setMode] = useState<MemberBetLimitAction | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const [logPage, setLogPage] = useState(1);
   const [form] = Form.useForm<BetLimitFormValues>();
   const isSet = limit.amount !== null;
@@ -71,7 +77,7 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
   };
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <>
       <Card
         data-e2e-id="member-detail-bet-limit-card"
         size="small"
@@ -83,13 +89,18 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
             </Tooltip>
           </Space>
         )}
-        extra={isSet ? (
+        extra={(
           <Space>
-            <Button data-e2e-id="member-detail-bet-limit-edit-btn" size="small" onClick={() => openModal('modify')}>修改</Button>
-            <Button data-e2e-id="member-detail-bet-limit-cancel-btn" size="small" danger onClick={() => openModal('cancel')}>取消上限</Button>
+            <Button data-e2e-id="member-detail-bet-limit-log-btn" size="small" icon={<HistoryOutlined />} onClick={() => setLogOpen(true)}>變更紀錄</Button>
+            {isSet ? (
+              <>
+                <Button data-e2e-id="member-detail-bet-limit-edit-btn" size="small" onClick={() => openModal('modify')}>修改</Button>
+                <Button data-e2e-id="member-detail-bet-limit-cancel-btn" size="small" danger onClick={() => openModal('cancel')}>取消上限</Button>
+              </>
+            ) : (
+              <Button data-e2e-id="member-detail-bet-limit-set-btn" size="small" type="primary" onClick={() => openModal('set')}>設定</Button>
+            )}
           </Space>
-        ) : (
-          <Button data-e2e-id="member-detail-bet-limit-set-btn" size="small" type="primary" onClick={() => openModal('set')}>設定</Button>
         )}
       >
         <Descriptions size="small" bordered column={{ xs: 1, sm: 2, md: 2, lg: 4 }}>
@@ -100,17 +111,23 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
         </Descriptions>
       </Card>
 
-      <Card size="small" title="投注上限變更紀錄">
+      <Modal
+        data-e2e-id="member-detail-bet-limit-log-modal"
+        title="每日投注上限變更紀錄"
+        width={1000}
+        footer={null}
+        open={logOpen}
+        onCancel={() => setLogOpen(false)}
+      >
         <Table<MemberBetLimitLog>
           data-e2e-id="member-detail-bet-limit-log-table"
           rowKey="id"
           size="small"
           columns={logColumns}
           dataSource={[...logs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
-          scroll={{ x: 1100 }}
           pagination={{ current: logPage, onChange: setLogPage, pageSize: 10, showSizeChanger: false, showTotal: total => `共 ${total} 筆` }}
         />
-      </Card>
+      </Modal>
 
       <Modal
         data-e2e-id="member-detail-bet-limit-modal"
@@ -155,6 +172,6 @@ export default function MemberBetLimitCards({ uid, operator }: { uid: string; op
           </Form.Item>
         </Form>
       </Modal>
-    </Space>
+    </>
   );
 }
