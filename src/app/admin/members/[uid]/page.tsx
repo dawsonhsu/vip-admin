@@ -333,11 +333,11 @@ export default function MemberDetailPage() {
   const [selfBlock, setSelfBlock] = useState<{ blocked: boolean; validUntil: string | null }>(() => (
     uid ? getMemberSelfBlock(uid) : { blocked: false, validUntil: null }
   ));
-  const [selfBlockMode, setSelfBlockMode] = useState<'add' | 'remove' | null>(null);
+  const [selfBlockRemoveOpen, setSelfBlockRemoveOpen] = useState(false);
   const [selfBlockLogOpen, setSelfBlockLogOpen] = useState(false);
   const [selfBlockLogs, setSelfBlockLogs] = useState<MemberSelfBlockLog[]>([]);
   const [selfBlockLogPage, setSelfBlockLogPage] = useState(1);
-  const [selfBlockForm] = Form.useForm<{ days?: 7 | 15 | 30 | 90 | 0; reason: string; googleCode: string }>();
+  const [selfBlockForm] = Form.useForm<{ reason: string; googleCode: string }>();
   const [storeChangeOpen, setStoreChangeOpen] = useState(false);
   const [storeHistoryOpen, setStoreHistoryOpen] = useState(false);
   const [storeChangeForm] = Form.useForm();
@@ -381,7 +381,7 @@ export default function MemberDetailPage() {
     setBlacklistLogPage(1);
     setBlacklistLogs(uid ? [...getMemberBlacklistLogs(uid)] : []);
     setSelfBlock(uid ? getMemberSelfBlock(uid) : { blocked: false, validUntil: null });
-    setSelfBlockMode(null);
+    setSelfBlockRemoveOpen(false);
     setSelfBlockLogOpen(false);
     setSelfBlockLogPage(1);
     setSelfBlockLogs(uid ? [...getMemberSelfBlockLogs(uid)] : []);
@@ -536,33 +536,25 @@ export default function MemberDetailPage() {
     message.success(bannedState ? '已加入黑名單' : '已解除黑名單');
   };
 
-  const submitSelfBlock = (values: { days?: 7 | 15 | 30 | 90 | 0; reason: string; googleCode: string }) => {
-    if (!selfBlockMode) return;
-    const blocked = selfBlockMode === 'add';
-    if (blocked === member.blockState || (blocked && values.days === undefined)) return;
+  const submitSelfBlockRemove = (values: { reason: string; googleCode: string }) => {
+    if (!selfBlockRemoveOpen || !member.blockState) return;
     getMemberSelfBlockLogs(member.uid);
-    const nowGmt8 = Date.now() + 8 * 60 * 60 * 1000;
-    const validUntil = blocked && values.days
-      ? new Date(nowGmt8 + values.days * 24 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ')
-      : null;
-    updateMember(member.id, { blockState: blocked });
-    setMember({ ...member, blockState: blocked });
-    const next = { blocked, validUntil };
+    updateMember(member.id, { blockState: false });
+    setMember({ ...member, blockState: false });
+    const next = { blocked: false, validUntil: null };
     setMemberSelfBlock(member.uid, next);
     setSelfBlock(next);
     appendMemberSelfBlockLog(member.uid, {
       uid: member.uid,
-      time: new Date(nowGmt8).toISOString().slice(0, 19).replace('T', ' '),
-      action: blocked ? 'admin_apply' : 'admin_remove',
+      time: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' '),
+      action: 'admin_remove',
       operator: currentOperator,
-      reason: blocked
-        ? `後台代設定，${validUntil ? `至 ${validUntil}` : '永久'}：${values.reason.trim()}`
-        : values.reason.trim(),
+      reason: values.reason.trim(),
     });
     setSelfBlockLogs([...getMemberSelfBlockLogs(member.uid)]);
     setSelfBlockLogPage(1);
-    setSelfBlockMode(null);
-    message.success(blocked ? '已設定自我封禁' : '已解除自我封禁');
+    setSelfBlockRemoveOpen(false);
+    message.success('已解除自我封禁');
   };
 
   // ============== 詳情 Tab ==============
@@ -710,24 +702,19 @@ export default function MemberDetailPage() {
           <F label="自我封禁" span={12} tipE2eId="member-detail-selfblock-tip" tip={<>
             <div>會員在 App 自行申請的暫停（block_state），可選天數或永久。</div>
             <div>限制與黑名單相同：禁止登入、存提款、遊戲、領取紅利。</div>
-            <div>到期由系統自動解除；後台可代會員設定，也可提前解除。</div>
+            <div>到期由系統自動解除，後台可提前解除；無法由後台代為設定。</div>
             <div>舊 KYC 狀態 7 遷移的會員也在此狀態。</div>
             <div>與黑名單差異：自我封禁由會員本人發起、可有到期日；黑名單由平台或監管設定、不會到期。</div>
           </>}>
             <Space size={8} wrap>
               <Text data-e2e-id="member-detail-selfblock-status" type={selfBlock.blocked ? 'danger' : undefined}>{selfBlock.blocked ? '是' : '否'}</Text>
-              {selfBlock.blocked && (
+              {selfBlock.blocked && <>
                 <Text type="secondary">{selfBlock.validUntil ? `至 ${selfBlock.validUntil}` : '永久'}</Text>
-              )}
-              <LinkA
-                e2eId={selfBlock.blocked ? 'member-detail-selfblock-remove-link' : 'member-detail-selfblock-add-link'}
-                onClick={() => {
+                <LinkA e2eId="member-detail-selfblock-remove-link" onClick={() => {
                   selfBlockForm.resetFields();
-                  setSelfBlockMode(selfBlock.blocked ? 'remove' : 'add');
-                }}
-              >
-                {selfBlock.blocked ? '解除自我封禁' : '設定自我封禁'}
-              </LinkA>
+                  setSelfBlockRemoveOpen(true);
+                }}>解除自我封禁</LinkA>
+              </>}
               <LinkA e2eId="member-detail-selfblock-log-link" onClick={() => {
                 setSelfBlockLogs([...getMemberSelfBlockLogs(member.uid)]);
                 setSelfBlockLogPage(1);
@@ -2730,35 +2717,21 @@ export default function MemberDetailPage() {
         data-e2e-id="member-detail-selfblock-modal"
         title={(
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>{selfBlockMode === 'add' ? '設定自我封禁' : '解除自我封禁'}</span>
-            <Button data-e2e-id="member-detail-selfblock-close-btn" type="text" aria-label="關閉" icon={<CloseOutlined />} onClick={() => setSelfBlockMode(null)} />
+            <span>解除自我封禁</span>
+            <Button data-e2e-id="member-detail-selfblock-close-btn" type="text" aria-label="關閉" icon={<CloseOutlined />} onClick={() => setSelfBlockRemoveOpen(false)} />
           </div>
         )}
         closable={false}
-        open={selfBlockMode !== null}
-        onCancel={() => setSelfBlockMode(null)}
+        open={selfBlockRemoveOpen}
+        onCancel={() => setSelfBlockRemoveOpen(false)}
         onOk={() => selfBlockForm.submit()}
         okText="提交驗證"
         cancelText="取消"
-        okButtonProps={{ danger: selfBlockMode === 'add', 'data-e2e-id': 'member-detail-selfblock-submit-btn' }}
+        okButtonProps={{ 'data-e2e-id': 'member-detail-selfblock-submit-btn' }}
         cancelButtonProps={{ 'data-e2e-id': 'member-detail-selfblock-cancel-btn' }}
         destroyOnClose
       >
-        {selfBlockMode === 'add' && (
-          <div style={{ marginBottom: 16 }}><Text type="secondary">代會員設定，設定後會員立即被強制登出。</Text></div>
-        )}
-        <Form form={selfBlockForm} labelCol={{ style: { width: 100 } }} labelAlign="right" onFinish={submitSelfBlock} preserve={false}>
-          {selfBlockMode === 'add' && (
-            <Form.Item name="days" label="封禁期限" rules={[{ required: true, message: '請選擇封禁期限' }]}>
-              <Radio.Group data-e2e-id="member-detail-selfblock-days-radio">
-                {[7, 15, 30, 90, 0].map(days => (
-                  <Radio key={days} value={days} data-e2e-id={`member-detail-selfblock-days-${days}`}>
-                    {days === 0 ? '永久' : `${days} 天`}
-                  </Radio>
-                ))}
-              </Radio.Group>
-            </Form.Item>
-          )}
+        <Form form={selfBlockForm} labelCol={{ style: { width: 100 } }} labelAlign="right" onFinish={submitSelfBlockRemove} preserve={false}>
           <Form.Item name="reason" label="原因" rules={[
             { required: true, whitespace: true, message: '請輸入原因' },
             { max: 200, message: '原因最多 200 字' },
@@ -2795,7 +2768,7 @@ export default function MemberDetailPage() {
           dataSource={[...selfBlockLogs].sort((a, b) => b.time.localeCompare(a.time)).map((log, index) => ({ ...log, sequence: index + 1 }))}
           columns={[
             { title: '序號', dataIndex: 'sequence', width: 60 },
-            { title: '操作', dataIndex: 'action', width: 110, render: (action: MemberSelfBlockLog['action']) => ({ apply: '會員申請', admin_apply: '後台代設定', admin_remove: '後台解除', auto_expire: '到期自動解除' }[action]) },
+            { title: '操作', dataIndex: 'action', width: 110, render: (action: MemberSelfBlockLog['action']) => ({ apply: '會員申請', admin_remove: '後台解除', auto_expire: '到期自動解除' }[action]) },
             { title: '操作時間', dataIndex: 'time', width: 180 },
             { title: '操作人', dataIndex: 'operator', width: 180 },
             { title: '備注理由', dataIndex: 'reason', onCell: () => ({ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }) },
