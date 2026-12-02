@@ -1050,7 +1050,13 @@ const frozenKycStatuses: MemberItem['kycStatus'][] = ['Pending', 'Rejected', 'No
 const SUSPENDED_DEMO_UIDS = new Set(['U10010']);
 // Blocked demo：強制 blockState=true + kycStatus='Approved'（純 demo「系統」Tag 全鎖）
 const BLOCKED_DEMO_UIDS = new Set(['U10025']);
-// 黑名單 demo：U10005（已在 bannedState 邏輯中強制）
+// 黑名單 demo：固定來源與 NDRP 查詢結果；NDRP / KYC 終審拒絕強制 KYC Rejected，人工維持 Approved。
+const BLACKLIST_DEMOS: Record<string, { source: MemberBlacklistSource; ndrpStillListed: boolean }> = {
+  U10005: { source: 'ndrp', ndrpStillListed: false },
+  U10006: { source: 'ndrp', ndrpStillListed: true },
+  U10008: { source: 'kyc_final', ndrpStillListed: false },
+  U10009: { source: 'manual', ndrpStillListed: false },
+};
 const restrictedStatuses = ['正常', '提款限制', '登入封鎖', '全功能封鎖'];
 
 function generatePHPhone(): string {
@@ -1106,8 +1112,8 @@ export function generateMembers(count: number = 50): MemberItem[] {
     const isFrozenDemo = FROZEN_DEMO_UIDS.has(memberUid);
     const isSuspendedDemo = SUSPENDED_DEMO_UIDS.has(memberUid);
     const isBlockedDemo = BLOCKED_DEMO_UIDS.has(memberUid);
-    const isBannedDemo = memberUid === 'U10005';
-    const isAnyAutoRuleDemo = isFrozenDemo || isSuspendedDemo || isBlockedDemo || isBannedDemo;
+    const blacklistDemo = BLACKLIST_DEMOS[memberUid];
+    const isAnyAutoRuleDemo = isFrozenDemo || isSuspendedDemo || isBlockedDemo || !!blacklistDemo;
     const account = statSeed?.username ?? `filbet_${rand(10000, 99999)}`;
 
     members.push({
@@ -1134,14 +1140,16 @@ export function generateMembers(count: number = 50): MemberItem[] {
         : isAnyAutoRuleDemo
           ? 'Verified'
           : pick(memberStatuses),
-      // KYC：Frozen demo 強制非 Approved；其他 auto-rule demo 強制 Approved 隔離 KYC 規則；一般會員隨機
-      kycStatus: isFrozenDemo
-        ? pick(frozenKycStatuses)
-        : isAnyAutoRuleDemo
-          ? 'Approved'
-          : pick(kycStatuses),
-      // 黑名單 ~6%；U10005 強制 banned
-      bannedState: isBannedDemo ? true : Math.random() < 0.06,
+      // KYC：NDRP / KYC 終審拒絕 demo 強制 Rejected；Frozen demo 強制非 Approved；其他 auto-rule demo 強制 Approved；一般會員隨機
+      kycStatus: blacklistDemo?.source === 'ndrp' || blacklistDemo?.source === 'kyc_final'
+        ? 'Rejected'
+        : isFrozenDemo
+          ? pick(frozenKycStatuses)
+          : isAnyAutoRuleDemo
+            ? 'Approved'
+            : pick(kycStatuses),
+      // 黑名單 ~6%；固定示範 UID 強制 banned
+      bannedState: BLACKLIST_DEMOS[memberUid] ? true : Math.random() < 0.06,
       // 封禁 ~3%；BLOCKED_DEMO_UIDS 強制 blockState=true
       blockState: isBlockedDemo ? true : Math.random() < 0.03,
       // Frozen：由 FROZEN_DEMO_UIDS 認定（不依時間計算），對應後端 Frozen 規則
@@ -1605,6 +1613,76 @@ export function getMemberBetLimitLogs(uid: string): MemberBetLimitLog[] {
 
 export function appendMemberBetLimitLog(uid: string, log: MemberBetLimitLog) {
   getMemberBetLimitLogs(uid).unshift({ ...log, uid });
+}
+
+// ==================== 黑名單（僅 mock；由會員既有 bannedState 延遲初始化） ====================
+export type MemberBlacklistSource = 'ndrp' | 'kyc_final' | 'manual';
+export type MemberBlacklistAction = 'add' | 'remove';
+
+export interface MemberBlacklist {
+  uid: string;
+  banned: boolean;
+  source: MemberBlacklistSource | null;
+  updatedAt: string | null; // GMT+8，YYYY-MM-DD HH:mm:ss
+  operator: string | null;
+  ndrpStillListed: boolean;
+}
+
+export interface MemberBlacklistLog {
+  id: string;
+  uid: string;
+  createdAt: string; // GMT+8，YYYY-MM-DD HH:mm:ss
+  action: MemberBlacklistAction;
+  source: MemberBlacklistSource;
+  operator: string;
+  ndrpQueryResult: '未命中' | null;
+  reason: string;
+}
+
+const _memberBlacklists = new Map<string, MemberBlacklist>();
+const _memberBlacklistLogs = new Map<string, MemberBlacklistLog[]>();
+
+function ensureBlacklistSeed(uid: string) {
+  if (_memberBlacklists.has(uid)) return;
+  const member = getMemberByUid(uid);
+  const banned = member?.bannedState ?? false;
+  const seed = BLACKLIST_DEMOS[uid];
+  const sources: MemberBlacklistSource[] = ['ndrp', 'kyc_final'];
+  const source = banned ? seed?.source ?? (member?.kycStatus === 'Rejected'
+    ? sources[Array.from(uid).reduce((sum, char) => sum + char.charCodeAt(0), 0) % sources.length]
+    : 'manual') : null;
+  const updatedAt = banned ? '2026-04-29 09:00:00' : null;
+  const operator = source === 'ndrp' ? 'system' : source === 'kyc_final' ? 'kyc.audit@filbet.com' : source === 'manual' ? 'darren@filbetph.com' : null;
+  _memberBlacklists.set(uid, { uid, banned, source, updatedAt, operator, ndrpStillListed: seed?.ndrpStillListed ?? false });
+  _memberBlacklistLogs.set(uid, source && updatedAt && operator ? [{
+    id: `blacklist-${uid}-seed`,
+    uid,
+    createdAt: updatedAt,
+    action: 'add',
+    source,
+    operator,
+    ndrpQueryResult: null,
+    reason: source === 'ndrp' ? 'PAGCOR NDRP 命中' : source === 'kyc_final' ? 'KYC 終審拒絕' : '後台人工加入',
+  }] : []);
+}
+
+export function getMemberBlacklist(uid: string): MemberBlacklist {
+  ensureBlacklistSeed(uid);
+  return _memberBlacklists.get(uid)!;
+}
+
+export function setMemberBlacklist(uid: string, next: MemberBlacklist) {
+  ensureBlacklistSeed(uid);
+  _memberBlacklists.set(uid, { ...next, uid });
+}
+
+export function getMemberBlacklistLogs(uid: string): MemberBlacklistLog[] {
+  ensureBlacklistSeed(uid);
+  return _memberBlacklistLogs.get(uid)!;
+}
+
+export function appendMemberBlacklistLog(uid: string, log: MemberBlacklistLog) {
+  getMemberBlacklistLogs(uid).unshift({ ...log, uid });
 }
 
 export function getActiveRestrictedCapabilityKeys(uid: string, now: dayjs.Dayjs = dayjs()): string[] {

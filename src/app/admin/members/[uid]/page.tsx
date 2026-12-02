@@ -30,6 +30,7 @@ import { gameStats, inviteStats, personalStats, gameTypes, type GameStat, type G
 import { getTurnoverDetailsByUid, SLOT_PROVIDERS, TURNOVER_SOURCES, type TurnoverDetailItem, type TurnoverSource, type VenueRestrictionItem } from '@/data/turnoverDetailData';
 import RecalcButton from '@/components/RecalcButton';
 import MemberBetLimitCards from '@/components/MemberBetLimitCards';
+import MemberBlacklistCard from '@/components/MemberBlacklistCard';
 
 const { Title, Text } = Typography;
 
@@ -2429,6 +2430,16 @@ export default function MemberDetailPage() {
           type={bannerType}
           showIcon
           message={bannerMessage}
+        />
+
+        <MemberBlacklistCard
+          key={`blacklist-${member.uid}`}
+          uid={member.uid}
+          operator={currentOperator}
+          onChange={(bannedState) => {
+            updateMember(member.id, { bannedState });
+            setMember(current => current ? { ...current, bannedState } : current);
+          }}
         />
 
         <MemberBetLimitCards key={member.uid} uid={member.uid} operator={currentOperator} />
