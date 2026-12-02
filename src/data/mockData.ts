@@ -1638,7 +1638,7 @@ export function appendMemberBlacklistLog(uid: string, log: MemberBlacklistLog) {
 export interface MemberSelfBlockLog {
   uid: string;
   time: string; // GMT+8，YYYY-MM-DD HH:mm:ss
-  action: 'apply' | 'admin_remove' | 'auto_expire';
+  action: 'apply' | 'admin_apply' | 'admin_remove' | 'auto_expire';
   operator: string;
   reason: string;
 }
