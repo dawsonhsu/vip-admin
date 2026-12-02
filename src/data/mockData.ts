@@ -913,14 +913,14 @@ export interface MemberItem {
   agentStatus: '未開啟' | '已開啟';
   memberStatus: 'Verified' | 'Unverified' | 'Suspended';
   kycStatus: 'Approved' | 'Pending' | 'Rejected' | 'Not Submitted';
-  // 對應後端 fb_members_extra.block_state / banned_state
-  // block_state=1 → 全鎖（含登入）；banned_state=1 → 黑名單，同樣全鎖
+  // 對應後端 fb_members.block_state / banned_state
+  // block_state=1 → 自我封禁，全鎖（含登入）；banned_state=1 → 黑名單，同樣全鎖
   blockState: boolean;
   bannedState: boolean;
   // 對應後端 modules/members.go:806 Frozen 規則（註冊滿 72 hr 且 KYC ≠ Approved）
   // mock 不實際計算註冊時間，直接由指定的 UID 列表認定為 Frozen
   frozen: boolean;
-  restrictedStatus: string;
+  restrictedStatus: string; // 風控（fb_members.state=1）為「風控」，未風控為空字串
   riskLevel: string;
   riskTag: string;
   vipLevel: number;
@@ -1051,7 +1051,6 @@ const SUSPENDED_DEMO_UIDS = new Set(['U10010']);
 // Blocked demo：強制 blockState=true + kycStatus='Approved'（純 demo「系統」Tag 全鎖）
 const BLOCKED_DEMO_UIDS = new Set(['U10025']);
 // 黑名單 demo：U10005（已在 bannedState 邏輯中強制）
-const restrictedStatuses = ['正常', '提款限制', '登入封鎖', '全功能封鎖'];
 
 function generatePHPhone(): string {
   const prefix = pick(['09', '639']);
@@ -1142,11 +1141,11 @@ export function generateMembers(count: number = 50): MemberItem[] {
           : pick(kycStatuses),
       // 黑名單 ~6%；U10005 強制 banned
       bannedState: isBannedDemo ? true : Math.random() < 0.06,
-      // 封禁 ~3%；BLOCKED_DEMO_UIDS 強制 blockState=true
+      // 自我封禁 ~3%；BLOCKED_DEMO_UIDS 強制 blockState=true
       blockState: isBlockedDemo ? true : Math.random() < 0.03,
       // Frozen：由 FROZEN_DEMO_UIDS 認定（不依時間計算），對應後端 Frozen 規則
       frozen: isFrozenDemo,
-      restrictedStatus: pick(restrictedStatuses),
+      restrictedStatus: Math.random() < 0.1 ? '風控' : '',
       riskLevel: pick(riskLevels),
       riskTag: pick(riskTags),
       vipLevel,
@@ -1635,6 +1634,52 @@ export function appendMemberBlacklistLog(uid: string, log: MemberBlacklistLog) {
   getMemberBlacklistLogs(uid).unshift({ ...log, uid });
 }
 
+// ==================== 自我封禁（僅 mock；由會員既有 blockState 延遲初始化） ====================
+export interface MemberSelfBlockLog {
+  uid: string;
+  time: string; // GMT+8，YYYY-MM-DD HH:mm:ss
+  action: 'apply' | 'admin_remove' | 'auto_expire';
+  operator: string;
+  reason: string;
+}
+
+const _memberSelfBlocks = new Map<string, { blocked: boolean; validUntil: string | null }>();
+const _memberSelfBlockLogs = new Map<string, MemberSelfBlockLog[]>();
+
+export function getMemberSelfBlock(uid: string): { blocked: boolean; validUntil: string | null } {
+  if (!_memberSelfBlocks.has(uid)) {
+    const blocked = getMemberByUid(uid)?.blockState ?? false;
+    _memberSelfBlocks.set(uid, {
+      blocked,
+      // blocked=true 時 null 代表永久；未封禁時不保留到期日。
+      validUntil: blocked && uid !== 'U10025' ? '2026-12-20 10:00:00' : null,
+    });
+  }
+  return _memberSelfBlocks.get(uid)!;
+}
+
+export function setMemberSelfBlock(uid: string, next: { blocked: boolean; validUntil: string | null }) {
+  _memberSelfBlocks.set(uid, { ...next });
+}
+
+export function getMemberSelfBlockLogs(uid: string): MemberSelfBlockLog[] {
+  if (!_memberSelfBlockLogs.has(uid)) {
+    const { blocked, validUntil } = getMemberSelfBlock(uid);
+    _memberSelfBlockLogs.set(uid, blocked ? [{
+      uid,
+      time: '2026-11-20 10:00:00',
+      action: 'apply',
+      operator: uid,
+      reason: validUntil ? `申請自我封禁，至 ${validUntil}` : '申請自我封禁，永久',
+    }] : []);
+  }
+  return _memberSelfBlockLogs.get(uid)!;
+}
+
+export function appendMemberSelfBlockLog(uid: string, log: MemberSelfBlockLog) {
+  getMemberSelfBlockLogs(uid).unshift({ ...log, uid });
+}
+
 export function getActiveRestrictedCapabilityKeys(uid: string, now: dayjs.Dayjs = dayjs()): string[] {
   return getMemberCapabilityStates(uid)
     .filter(s => s.restricted && (!s.restrictedUntil || dayjs(s.restrictedUntil).isAfter(now)))
@@ -1687,9 +1732,9 @@ export function deriveAutoRestrictions(member: MemberItem): AutoRestriction[] {
     lockBundle(['withdraw', 'bet'], '帳號停用，鎖定提現 / 投注', 'system', 'memberStatus');
   }
 
-  // ─ 封禁規則 ─ 對應後端 m.BlockState==1 (line 852-858)
+  // ─ 自我封禁規則 ─ 對應後端 m.BlockState==1 (line 852-858)
   if (member.blockState) {
-    lockBundle(['login', 'deposit', 'withdraw', 'bet'], '帳號封禁（block_state=1），全面鎖定', 'system', 'blockState');
+    lockBundle(['login', 'deposit', 'withdraw', 'bet'], '自我封禁（block_state=1），全面鎖定', 'system', 'blockState');
   }
 
   // ─ 黑名單規則 ─ 對應後端 m.BannedState==1 (line 852-858)

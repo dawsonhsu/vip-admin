@@ -15,6 +15,7 @@ import dayjs from 'dayjs';
 import {
   getMemberByUid, updateMember, getVipHistory, appendVipHistory,
   getMemberBlacklistLogs, appendMemberBlacklistLog, type MemberBlacklistLog,
+  getMemberSelfBlock, setMemberSelfBlock, getMemberSelfBlockLogs, appendMemberSelfBlockLog, type MemberSelfBlockLog,
   getVipConfig, vipConfig, type MemberItem, type VipLevelHistoryItem, type VipLevelHistoryTy,
   VipHistoryTyLabel,
   capabilityDict, capabilitySourceLabel,
@@ -329,6 +330,14 @@ export default function MemberDetailPage() {
   const [blacklistLogs, setBlacklistLogs] = useState<MemberBlacklistLog[]>([]);
   const [blacklistLogPage, setBlacklistLogPage] = useState(1);
   const [blacklistForm] = Form.useForm<{ reason: string; googleCode: string }>();
+  const [selfBlock, setSelfBlock] = useState<{ blocked: boolean; validUntil: string | null }>(() => (
+    uid ? getMemberSelfBlock(uid) : { blocked: false, validUntil: null }
+  ));
+  const [selfBlockRemoveOpen, setSelfBlockRemoveOpen] = useState(false);
+  const [selfBlockLogOpen, setSelfBlockLogOpen] = useState(false);
+  const [selfBlockLogs, setSelfBlockLogs] = useState<MemberSelfBlockLog[]>([]);
+  const [selfBlockLogPage, setSelfBlockLogPage] = useState(1);
+  const [selfBlockForm] = Form.useForm<{ reason: string; googleCode: string }>();
   const [storeChangeOpen, setStoreChangeOpen] = useState(false);
   const [storeHistoryOpen, setStoreHistoryOpen] = useState(false);
   const [storeChangeForm] = Form.useForm();
@@ -371,6 +380,11 @@ export default function MemberDetailPage() {
     setBlacklistLogOpen(false);
     setBlacklistLogPage(1);
     setBlacklistLogs(uid ? [...getMemberBlacklistLogs(uid)] : []);
+    setSelfBlock(uid ? getMemberSelfBlock(uid) : { blocked: false, validUntil: null });
+    setSelfBlockRemoveOpen(false);
+    setSelfBlockLogOpen(false);
+    setSelfBlockLogPage(1);
+    setSelfBlockLogs(uid ? [...getMemberSelfBlockLogs(uid)] : []);
     setHistory(uid ? [...getVipHistory(uid)] : []);
     setLinkedAccounts(nextMember ? [...nextMember.linkedAccounts] : []);
     setStoreHistory(uid ? [...getStoreHistory(uid)] : []);
@@ -522,6 +536,27 @@ export default function MemberDetailPage() {
     message.success(bannedState ? '已加入黑名單' : '已解除黑名單');
   };
 
+  const submitSelfBlockRemove = (values: { reason: string; googleCode: string }) => {
+    if (!selfBlockRemoveOpen || !member.blockState) return;
+    getMemberSelfBlockLogs(member.uid);
+    updateMember(member.id, { blockState: false });
+    setMember({ ...member, blockState: false });
+    const next = { blocked: false, validUntil: null };
+    setMemberSelfBlock(member.uid, next);
+    setSelfBlock(next);
+    appendMemberSelfBlockLog(member.uid, {
+      uid: member.uid,
+      time: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' '),
+      action: 'admin_remove',
+      operator: currentOperator,
+      reason: values.reason.trim(),
+    });
+    setSelfBlockLogs([...getMemberSelfBlockLogs(member.uid)]);
+    setSelfBlockLogPage(1);
+    setSelfBlockRemoveOpen(false);
+    message.success('已解除自我封禁');
+  };
+
   // ============== 詳情 Tab ==============
   const renderDetailTab = () => {
     const demo = () => {
@@ -559,10 +594,12 @@ export default function MemberDetailPage() {
         {extra}
       </div>
     );
-    const F = ({ label, span = 6, children }: { label: string; span?: number; children: React.ReactNode }) => (
+    const F = ({ label, span = 6, tip, tipE2eId, children }: { label: string; span?: number; tip?: React.ReactNode; tipE2eId?: string; children: React.ReactNode }) => (
       <Col span={span} style={{ marginBottom: 4 }}>
         <Space size={6} wrap>
-          <Text type="secondary">{label}：</Text>
+          <Text type="secondary">
+            {label}{tip && <Tooltip title={tip} overlayStyle={{ maxWidth: 420 }}><InfoCircleOutlined data-e2e-id={tipE2eId} style={{ color: '#999', marginLeft: 4 }} /></Tooltip>}：
+          </Text>
           <span>{children}</span>
         </Space>
       </Col>
@@ -628,16 +665,22 @@ export default function MemberDetailPage() {
           </F>
           <F label="帳號類型">{member.accountType === '測試' ? '測試會員' : '正式會員'}</F>
           <F label="會員狀態"><Tag color={memberStatusColor[member.memberStatus]}>{member.memberStatus}</Tag></F>
-          <F label="受限狀態" span={12}>
+          <F label="受限狀態" span={12} tipE2eId="member-detail-restricted-tip" tip={<>
+            <div>顯示風控與凍結。</div>
+            <div>風控：後台設定，可設到期時間；禁止提款、遊戲、領取紅利，仍可登入與存款。</div>
+            <div>凍結：註冊滿 72 小時仍未通過 KYC 時系統自動判定；禁止存提款、遊戲、領取紅利；KYC 通過後自動解除，不能手動解除。</div>
+          </>}>
             <Space size={8} wrap>
-              <Text>{member.restrictedStatus || '-'}</Text>
+              <Text>{[member.frozen ? '凍結' : '', member.restrictedStatus === '風控' ? '風控' : ''].filter(Boolean).join('、') || '-'}</Text>
               <Button type="text" size="small" icon={<EditOutlined style={{ color: '#1677ff' }} />} onClick={demo} />
-              <LinkA>封禁記錄</LinkA>
-              <LinkA>解封</LinkA>
               <LinkA>風控</LinkA>
             </Space>
           </F>
-          <F label="黑名單" span={12}>
+          <F label="黑名單" span={12} tipE2eId="member-detail-blacklist-tip" tip={<>
+            <div>平台／監管限制（banned_state）。</div>
+            <div>來源：NDRP 命中或 KYC 終審拒絕時系統自動設定，也可在此人工加入。</div>
+            <div>禁止登入、存提款、遊戲、領取紅利，並強制登出；不會到期，須人工解除。解除不會改動 KYC 狀態。</div>
+          </>}>
             <Space size={8} wrap>
               <Text data-e2e-id="member-detail-blacklist-status" type={member.bannedState ? 'danger' : undefined}>{member.bannedState ? '是' : '否'}</Text>
               <LinkA
@@ -654,6 +697,29 @@ export default function MemberDetailPage() {
                 setBlacklistLogPage(1);
                 setBlacklistLogOpen(true);
               }}>黑名單記錄</LinkA>
+            </Space>
+          </F>
+          <F label="自我封禁" span={12} tipE2eId="member-detail-selfblock-tip" tip={<>
+            <div>會員在 App 自行申請的暫停（block_state），可選天數或永久。</div>
+            <div>限制與黑名單相同：禁止登入、存提款、遊戲、領取紅利。</div>
+            <div>到期由系統自動解除，後台可提前解除；無法由後台代為設定。</div>
+            <div>舊 KYC 狀態 7 遷移的會員也在此狀態。</div>
+            <div>與黑名單差異：自我封禁由會員本人發起、可有到期日；黑名單由平台或監管設定、不會到期。</div>
+          </>}>
+            <Space size={8} wrap>
+              <Text data-e2e-id="member-detail-selfblock-status" type={selfBlock.blocked ? 'danger' : undefined}>{selfBlock.blocked ? '是' : '否'}</Text>
+              {selfBlock.blocked && <>
+                <Text type="secondary">{selfBlock.validUntil ? `至 ${selfBlock.validUntil}` : '永久'}</Text>
+                <LinkA e2eId="member-detail-selfblock-remove-link" onClick={() => {
+                  selfBlockForm.resetFields();
+                  setSelfBlockRemoveOpen(true);
+                }}>解除自我封禁</LinkA>
+              </>}
+              <LinkA e2eId="member-detail-selfblock-log-link" onClick={() => {
+                setSelfBlockLogs([...getMemberSelfBlockLogs(member.uid)]);
+                setSelfBlockLogPage(1);
+                setSelfBlockLogOpen(true);
+              }}>自我封禁記錄</LinkA>
             </Space>
           </F>
         </Row>
@@ -2462,7 +2528,7 @@ export default function MemberDetailPage() {
         <Tag color={memberStatusColor[member.memberStatus]}>{member.memberStatus}</Tag>
         <Tag color={kycStatusColor[member.kycStatus]}>KYC {member.kycStatus}</Tag>
         {member.bannedState && <Tag color="red">黑名單</Tag>}
-        {member.blockState && <Tag color="volcano">封禁</Tag>}
+        {member.blockState && <Tag color="volcano">自我封禁</Tag>}
         <span style={{ marginLeft: 12 }}>
           自動鎖 <Tag color={autoLockedCount > 0 ? 'orange' : 'default'}>{autoLockedCount}</Tag>
           手動鎖 <Tag color={manualLockedCount > 0 ? 'blue' : 'default'}>{manualLockedCount}</Tag>
@@ -2642,6 +2708,78 @@ export default function MemberDetailPage() {
             showSizeChanger: false,
             itemRender: (page, type, element) => React.isValidElement(element)
               ? React.cloneElement(element as React.ReactElement<{ 'data-e2e-id'?: string }>, { 'data-e2e-id': `member-detail-blacklist-log-page-${type}-${page}` })
+              : element,
+          }}
+        />
+      </Modal>
+
+      <Modal
+        data-e2e-id="member-detail-selfblock-modal"
+        title={(
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>解除自我封禁</span>
+            <Button data-e2e-id="member-detail-selfblock-close-btn" type="text" aria-label="關閉" icon={<CloseOutlined />} onClick={() => setSelfBlockRemoveOpen(false)} />
+          </div>
+        )}
+        closable={false}
+        open={selfBlockRemoveOpen}
+        onCancel={() => setSelfBlockRemoveOpen(false)}
+        onOk={() => selfBlockForm.submit()}
+        okText="提交驗證"
+        cancelText="取消"
+        okButtonProps={{ 'data-e2e-id': 'member-detail-selfblock-submit-btn' }}
+        cancelButtonProps={{ 'data-e2e-id': 'member-detail-selfblock-cancel-btn' }}
+        destroyOnClose
+      >
+        <Form form={selfBlockForm} labelCol={{ style: { width: 100 } }} labelAlign="right" onFinish={submitSelfBlockRemove} preserve={false}>
+          <Form.Item name="reason" label="原因" rules={[
+            { required: true, whitespace: true, message: '請輸入原因' },
+            { max: 200, message: '原因最多 200 字' },
+          ]}>
+            <TextArea data-e2e-id="member-detail-selfblock-reason-input" rows={3} maxLength={200} showCount />
+          </Form.Item>
+          <Form.Item name="googleCode" label="Google驗證碼" rules={[
+            { required: true, message: '請輸入 Google 驗證碼' },
+            { pattern: /^\d{6}$/, message: 'Google 驗證碼須為 6 位數字' },
+          ]}>
+            <Input data-e2e-id="member-detail-selfblock-google-code-input" inputMode="numeric" maxLength={6} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        data-e2e-id="member-detail-selfblock-log-modal"
+        title={(
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>自我封禁記錄</span>
+            <Button data-e2e-id="member-detail-selfblock-log-close-btn" type="text" aria-label="關閉" icon={<CloseOutlined />} onClick={() => setSelfBlockLogOpen(false)} />
+          </div>
+        )}
+        closable={false}
+        width={900}
+        footer={null}
+        open={selfBlockLogOpen}
+        onCancel={() => setSelfBlockLogOpen(false)}
+      >
+        <Table<MemberSelfBlockLog & { sequence: number }>
+          data-e2e-id="member-detail-selfblock-log-table"
+          rowKey="sequence"
+          size="small"
+          dataSource={[...selfBlockLogs].sort((a, b) => b.time.localeCompare(a.time)).map((log, index) => ({ ...log, sequence: index + 1 }))}
+          columns={[
+            { title: '序號', dataIndex: 'sequence', width: 60 },
+            { title: '操作', dataIndex: 'action', width: 110, render: (action: MemberSelfBlockLog['action']) => ({ apply: '會員申請', admin_remove: '後台解除', auto_expire: '到期自動解除' }[action]) },
+            { title: '操作時間', dataIndex: 'time', width: 180 },
+            { title: '操作人', dataIndex: 'operator', width: 180 },
+            { title: '備注理由', dataIndex: 'reason', onCell: () => ({ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }) },
+          ]}
+          pagination={{
+            current: selfBlockLogPage,
+            onChange: setSelfBlockLogPage,
+            pageSize: 10,
+            showSizeChanger: false,
+            itemRender: (page, type, element) => React.isValidElement(element)
+              ? React.cloneElement(element as React.ReactElement<{ 'data-e2e-id'?: string }>, { 'data-e2e-id': `member-detail-selfblock-log-page-${type}-${page}` })
               : element,
           }}
         />
