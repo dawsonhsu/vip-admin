@@ -631,11 +631,15 @@ export default function MemberDetailPage() {
           <F label="受限狀態" span={12}>
             <Space size={8} wrap>
               <Text>{member.restrictedStatus || '-'}</Text>
-              {member.bannedState && <Tag color="red">黑名單</Tag>}
               <Button type="text" size="small" icon={<EditOutlined style={{ color: '#1677ff' }} />} onClick={demo} />
               <LinkA>封禁記錄</LinkA>
               <LinkA>解封</LinkA>
               <LinkA>風控</LinkA>
+            </Space>
+          </F>
+          <F label="黑名單" span={12}>
+            <Space size={8} wrap>
+              <Text data-e2e-id="member-detail-blacklist-status" type={member.bannedState ? 'danger' : undefined}>{member.bannedState ? '是' : '否'}</Text>
               <LinkA
                 e2eId={member.bannedState ? 'member-detail-blacklist-remove-link' : 'member-detail-blacklist-add-link'}
                 onClick={() => {
