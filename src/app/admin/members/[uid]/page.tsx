@@ -7,13 +7,14 @@ import {
 } from 'antd';
 const { RangePicker } = DatePicker;
 import {
-  ArrowLeftOutlined, CrownOutlined, CopyOutlined, WarningOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, EyeOutlined, FilePdfOutlined, UploadOutlined, PlusOutlined, UserOutlined, FacebookFilled, GoogleOutlined, InfoCircleOutlined, ExportOutlined,
+  CloseOutlined, ArrowLeftOutlined, CrownOutlined, CopyOutlined, WarningOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, EyeOutlined, FilePdfOutlined, UploadOutlined, PlusOutlined, UserOutlined, FacebookFilled, GoogleOutlined, InfoCircleOutlined, ExportOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadFile, UploadProps } from 'antd';
 import dayjs from 'dayjs';
 import {
   getMemberByUid, updateMember, getVipHistory, appendVipHistory,
+  getMemberBlacklistLogs, appendMemberBlacklistLog, type MemberBlacklistLog,
   getVipConfig, vipConfig, type MemberItem, type VipLevelHistoryItem, type VipLevelHistoryTy,
   VipHistoryTyLabel,
   capabilityDict, capabilitySourceLabel,
@@ -30,7 +31,6 @@ import { gameStats, inviteStats, personalStats, gameTypes, type GameStat, type G
 import { getTurnoverDetailsByUid, SLOT_PROVIDERS, TURNOVER_SOURCES, type TurnoverDetailItem, type TurnoverSource, type VenueRestrictionItem } from '@/data/turnoverDetailData';
 import RecalcButton from '@/components/RecalcButton';
 import MemberBetLimitCards from '@/components/MemberBetLimitCards';
-import MemberBlacklistCard from '@/components/MemberBlacklistCard';
 
 const { Title, Text } = Typography;
 
@@ -324,6 +324,11 @@ export default function MemberDetailPage() {
   const [linkedAccounts, setLinkedAccounts] = useState<LinkedAccount[]>([]);
   const [restrictionStates, setRestrictionStates] = useState<MemberCapabilityState[]>([]);
   const [restrictionHistory, setRestrictionHistory] = useState<MemberCapabilityLog[]>([]);
+  const [blacklistMode, setBlacklistMode] = useState<'add' | 'remove' | null>(null);
+  const [blacklistLogOpen, setBlacklistLogOpen] = useState(false);
+  const [blacklistLogs, setBlacklistLogs] = useState<MemberBlacklistLog[]>([]);
+  const [blacklistLogPage, setBlacklistLogPage] = useState(1);
+  const [blacklistForm] = Form.useForm<{ reason: string; googleCode: string }>();
   const [storeChangeOpen, setStoreChangeOpen] = useState(false);
   const [storeHistoryOpen, setStoreHistoryOpen] = useState(false);
   const [storeChangeForm] = Form.useForm();
@@ -362,6 +367,10 @@ export default function MemberDetailPage() {
   useEffect(() => {
     const nextMember = uid ? getMemberByUid(uid) : undefined;
     setMember(nextMember);
+    setBlacklistMode(null);
+    setBlacklistLogOpen(false);
+    setBlacklistLogPage(1);
+    setBlacklistLogs(uid ? [...getMemberBlacklistLogs(uid)] : []);
     setHistory(uid ? [...getVipHistory(uid)] : []);
     setLinkedAccounts(nextMember ? [...nextMember.linkedAccounts] : []);
     setStoreHistory(uid ? [...getStoreHistory(uid)] : []);
@@ -493,6 +502,26 @@ export default function MemberDetailPage() {
     );
   }
 
+  const submitBlacklist = (values: { reason: string; googleCode: string }) => {
+    if (!blacklistMode) return;
+    // 先初始化既有記錄，避免首次加入時產生 system 記錄或首次解除時遺失原始記錄。
+    getMemberBlacklistLogs(member.uid);
+    const bannedState = blacklistMode === 'add';
+    updateMember(member.id, { bannedState });
+    setMember({ ...member, bannedState });
+    appendMemberBlacklistLog(member.uid, {
+      uid: member.uid,
+      time: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' '),
+      action: blacklistMode,
+      operator: currentOperator,
+      reason: values.reason.trim(),
+    });
+    setBlacklistLogs([...getMemberBlacklistLogs(member.uid)]);
+    setBlacklistLogPage(1);
+    setBlacklistMode(null);
+    message.success(bannedState ? '已加入黑名單' : '已解除黑名單');
+  };
+
   // ============== 詳情 Tab ==============
   const renderDetailTab = () => {
     const demo = () => {
@@ -538,8 +567,8 @@ export default function MemberDetailPage() {
         </Space>
       </Col>
     );
-    const LinkA = ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
-      <a onClick={onClick || demo} style={{ color: '#1677ff' }}>{children}</a>
+    const LinkA = ({ children, onClick, e2eId }: { children: React.ReactNode; onClick?: () => void; e2eId?: string }) => (
+      <a data-e2e-id={e2eId} onClick={onClick || demo} style={{ color: '#1677ff' }}>{children}</a>
     );
     const kycLabelMap: Record<MemberItem['kycStatus'], string> = {
       Approved: '已通過',
@@ -602,10 +631,25 @@ export default function MemberDetailPage() {
           <F label="受限狀態" span={12}>
             <Space size={8} wrap>
               <Text>{member.restrictedStatus || '-'}</Text>
+              {member.bannedState && <Tag color="red">黑名單</Tag>}
               <Button type="text" size="small" icon={<EditOutlined style={{ color: '#1677ff' }} />} onClick={demo} />
               <LinkA>封禁記錄</LinkA>
               <LinkA>解封</LinkA>
               <LinkA>風控</LinkA>
+              <LinkA
+                e2eId={member.bannedState ? 'member-detail-blacklist-remove-link' : 'member-detail-blacklist-add-link'}
+                onClick={() => {
+                  blacklistForm.resetFields();
+                  setBlacklistMode(member.bannedState ? 'remove' : 'add');
+                }}
+              >
+                {member.bannedState ? '解除黑名單' : '加入黑名單'}
+              </LinkA>
+              <LinkA e2eId="member-detail-blacklist-log-link" onClick={() => {
+                setBlacklistLogs([...getMemberBlacklistLogs(member.uid)]);
+                setBlacklistLogPage(1);
+                setBlacklistLogOpen(true);
+              }}>黑名單記錄</LinkA>
             </Space>
           </F>
         </Row>
@@ -2432,16 +2476,6 @@ export default function MemberDetailPage() {
           message={bannerMessage}
         />
 
-        <MemberBlacklistCard
-          key={`blacklist-${member.uid}`}
-          uid={member.uid}
-          operator={currentOperator}
-          onChange={(bannedState) => {
-            updateMember(member.id, { bannedState });
-            setMember(current => current ? { ...current, bannedState } : current);
-          }}
-        />
-
         <MemberBetLimitCards key={member.uid} uid={member.uid} operator={currentOperator} />
 
         <Card
@@ -2536,6 +2570,78 @@ export default function MemberDetailPage() {
         }))}
         defaultActiveKey="detail"
       />
+
+      <Modal
+        data-e2e-id="member-detail-blacklist-modal"
+        title={(
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>{blacklistMode === 'remove' ? '解除黑名單' : '加入黑名單'}</span>
+            <Button data-e2e-id="member-detail-blacklist-close-btn" type="text" aria-label="關閉" icon={<CloseOutlined />} onClick={() => setBlacklistMode(null)} />
+          </div>
+        )}
+        closable={false}
+        open={blacklistMode !== null}
+        onCancel={() => setBlacklistMode(null)}
+        onOk={() => blacklistForm.submit()}
+        okText="提交驗證"
+        cancelText="取消"
+        okButtonProps={{ danger: blacklistMode === 'add', 'data-e2e-id': 'member-detail-blacklist-submit-btn' }}
+        cancelButtonProps={{ 'data-e2e-id': 'member-detail-blacklist-cancel-btn' }}
+        destroyOnClose
+      >
+        <Form form={blacklistForm} labelCol={{ style: { width: 100 } }} labelAlign="right" onFinish={submitBlacklist} preserve={false}>
+          <Form.Item name="reason" label="原因" rules={[
+            { required: true, whitespace: true, message: '請輸入原因' },
+            { max: 200, message: '原因最多 200 字' },
+          ]}>
+            <TextArea data-e2e-id="member-detail-blacklist-reason-input" rows={3} maxLength={200} showCount />
+          </Form.Item>
+          <Form.Item name="googleCode" label="Google驗證碼" rules={[
+            { required: true, message: '請輸入 Google 驗證碼' },
+            { pattern: /^\d{6}$/, message: 'Google 驗證碼須為 6 位數字' },
+          ]}>
+            <Input data-e2e-id="member-detail-blacklist-google-code-input" inputMode="numeric" maxLength={6} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        data-e2e-id="member-detail-blacklist-log-modal"
+        title={(
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>黑名單記錄</span>
+            <Button data-e2e-id="member-detail-blacklist-log-close-btn" type="text" aria-label="關閉" icon={<CloseOutlined />} onClick={() => setBlacklistLogOpen(false)} />
+          </div>
+        )}
+        closable={false}
+        width={900}
+        footer={null}
+        open={blacklistLogOpen}
+        onCancel={() => setBlacklistLogOpen(false)}
+      >
+        <Table<MemberBlacklistLog & { sequence: number }>
+          data-e2e-id="member-detail-blacklist-log-table"
+          rowKey="sequence"
+          size="small"
+          dataSource={[...blacklistLogs].sort((a, b) => b.time.localeCompare(a.time)).map((log, index) => ({ ...log, sequence: index + 1 }))}
+          columns={[
+            { title: '序號', dataIndex: 'sequence', width: 60 },
+            { title: '操作', dataIndex: 'action', width: 110, render: (action: MemberBlacklistLog['action']) => action === 'add' ? '加入黑名單' : '解除黑名單' },
+            { title: '操作時間', dataIndex: 'time', width: 180 },
+            { title: '操作人', dataIndex: 'operator', width: 180 },
+            { title: '備注理由', dataIndex: 'reason', onCell: () => ({ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }) },
+          ]}
+          pagination={{
+            current: blacklistLogPage,
+            onChange: setBlacklistLogPage,
+            pageSize: 10,
+            showSizeChanger: false,
+            itemRender: (page, type, element) => React.isValidElement(element)
+              ? React.cloneElement(element as React.ReactElement<{ 'data-e2e-id'?: string }>, { 'data-e2e-id': `member-detail-blacklist-log-page-${type}-${page}` })
+              : element,
+          }}
+        />
+      </Modal>
 
       <Modal
         title={photoModal.mode === 'edit' ? '編輯 KYC 照片' : '上傳 KYC 照片'}
