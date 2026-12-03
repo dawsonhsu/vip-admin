@@ -39,6 +39,15 @@ import {
   type DomainWhitelistStatus,
 } from '@/data/domainWhitelistData';
 
+function isValidDomain(value: string): boolean {
+  if (value.length > 253) return false;
+
+  const labels = value.split('.');
+  return labels.length >= 2
+    && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+    && /^[a-z]{2,}$/.test(labels[labels.length - 1]);
+}
+
 const { Title, Text } = Typography;
 const operator = 'admin_darren';
 
@@ -338,7 +347,7 @@ export default function DomainWhitelistPage() {
               validator: async (_rule, value: string) => {
                 const domain = value.trim().toLowerCase();
                 if (/https?:\/\/|\/|\s/.test(domain)) throw new Error('請只填網域，不含 http:// 與路徑');
-                if (domain.length < 4) throw new Error('網域至少需 4 個字元');
+                if (!isValidDomain(domain)) throw new Error('網域格式不正確，例如：filplay.com');
                 if (records.some((record) => record.id !== editingRecord?.id && record.domain === domain)) {
                   throw new Error('此網域已在白名單中');
                 }
