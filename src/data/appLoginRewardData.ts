@@ -3,8 +3,9 @@ import { gameOptions } from './newMemberTriDepositData';
 const defaultGame = gameOptions.find((game) => game.provider === 'JILI')!;
 
 export const appLoginRewardDefaultConfig = {
+  downloadIconText: 'Download and Login Get Free ₱18',
   rewardType: 'cash',
-  cash: { amount: 20, rolloverMultiplier: 1, venueRestriction: [] as string[][] },
+  cash: { amount: 18, rolloverMultiplier: 1, venueRestriction: [] as string[][] },
   freeSpin: {
     provider: 'JILI',
     gameId: defaultGame.value,

@@ -75,8 +75,16 @@ export default function AppLoginRewardConfigModal({ open, onClose }: { open: boo
   const steps: WizardStepDef[] = [
     {
       title: '基础配置',
-      validateFields: BASE_CONFIG_STEP_FIELDS.filter((field) => !HIDDEN_BASE_FIELDS.includes(field)),
-      render: () => <BaseConfigStep e2ePrefix={E2E} activityId={35} activityName="App登录奖励" activityTypeDefault="other" hideFields={HIDDEN_BASE_FIELDS} />,
+      validateFields: [...BASE_CONFIG_STEP_FIELDS.filter((field) => !HIDDEN_BASE_FIELDS.includes(field)), 'downloadIconText'],
+      render: () => (
+        <>
+          <BaseConfigStep e2ePrefix={E2E} activityId={35} activityName="App登录奖励" activityTypeDefault="other" hideFields={HIDDEN_BASE_FIELDS} />
+          <Form.Item label="下载入口文案" name="downloadIconText"
+            tooltip="显示在大厅 App 下载 icon 上方；留空则不显示。活动失效或不在活动时间内时自动隐藏">
+            <Input maxLength={40} showCount allowClear placeholder="例如 Download and Login Get Free ₱18" data-e2e-id={`${E2E}-form-download-icon-text-input`} />
+          </Form.Item>
+        </>
+      ),
     },
     { title: '奖励配置', render: (form) => <RewardConfigStep form={form} /> },
   ];
