@@ -140,6 +140,7 @@ const menuItems: MenuItem[] = [
     children: [
       { key: '/admin/bet-monitor', icon: <MonitorOutlined />, label: <span data-e2e-id="layout-menu-bet-monitor">注單監控</span> },
       { key: '/admin/sms-otp', icon: <MobileOutlined />, label: <span data-e2e-id="layout-menu-sms-otp">短信驗證碼</span> },
+      { key: '/admin/domain-whitelist', icon: <SafetyCertificateOutlined />, label: <span data-e2e-id="layout-menu-domain-whitelist">白名單控制</span> },
     ],
   },
   { key: 'logs', icon: <FileTextOutlined />, label: <span data-e2e-id="layout-menu-logs">日誌</span> },
@@ -175,6 +176,7 @@ const breadcrumbMap: Record<string, string> = {
   '/admin/cashback-report': '投注返利報表',
   '/admin/bet-monitor': '注單監控',
   '/admin/sms-otp': '短信驗證碼',
+  '/admin/domain-whitelist': '白名單控制',
 };
 
 const parentBreadcrumbMap: Record<string, string> = {
@@ -205,6 +207,7 @@ const parentBreadcrumbMap: Record<string, string> = {
   '/admin/cashback-report': '報表管理',
   '/admin/bet-monitor': '系統',
   '/admin/sms-otp': '系統',
+  '/admin/domain-whitelist': '系統',
 };
 
 interface AdminLayoutProps {
