@@ -12,7 +12,6 @@ import {
   Modal,
   Popconfirm,
   Popover,
-  Radio,
   Select,
   Space,
   Switch,
@@ -37,7 +36,6 @@ import {
   type DomainWhitelistAction,
   type DomainWhitelistChangeLog,
   type DomainWhitelistRecord,
-  type DomainWhitelistSite,
   type DomainWhitelistStatus,
 } from '@/data/domainWhitelistData';
 
@@ -46,22 +44,19 @@ const operator = 'admin_darren';
 
 interface FilterState {
   domain?: string;
-  site: DomainWhitelistSite | 'all';
   status: DomainWhitelistStatus | 'all';
 }
 
 interface DomainFormValues {
   domain: string;
-  site: DomainWhitelistSite;
   enabled: boolean;
   remark?: string;
 }
 
-const defaultFilters: FilterState = { site: 'all', status: 'all' };
+const defaultFilters: FilterState = { status: 'all' };
 const columnOptions = [
   { value: 'id', label: '序號' },
   { value: 'domain', label: '網域' },
-  { value: 'site', label: '站點' },
   { value: 'remark', label: '備註' },
   { value: 'status', label: '狀態' },
   { value: 'updatedBy', label: '更新人' },
@@ -96,7 +91,6 @@ export default function DomainWhitelistPage() {
 
   const filteredRecords = useMemo(() => records.filter((record) => {
     if (filters.domain && !record.domain.includes(filters.domain.trim().toLowerCase())) return false;
-    if (filters.site !== 'all' && record.site !== filters.site) return false;
     if (filters.status !== 'all' && record.status !== filters.status) return false;
     return true;
   }), [filters, records]);
@@ -123,7 +117,6 @@ export default function DomainWhitelistPage() {
     const record: DomainWhitelistRecord = {
       id: editingRecord?.id ?? nextRecordId.current++,
       domain: editingRecord?.domain ?? values.domain.trim().toLowerCase(),
-      site: values.site,
       status: values.enabled ? '啟用' : '停用',
       remark: values.remark ?? '',
       updatedBy: operator,
@@ -132,7 +125,6 @@ export default function DomainWhitelistPage() {
 
     if (editingRecord) {
       const changes: string[] = [];
-      if (editingRecord.site !== record.site) changes.push(`站點：${editingRecord.site} → ${record.site}`);
       if (editingRecord.status !== record.status) changes.push(`狀態：${editingRecord.status} → ${record.status}`);
       if (editingRecord.remark !== record.remark) {
         changes.push(`備註：${editingRecord.remark || '（空白）'} → ${record.remark || '（空白）'}`);
@@ -141,7 +133,7 @@ export default function DomainWhitelistPage() {
       appendLog('編輯', record.domain, changes.join('；') || '資料未變更', time);
     } else {
       setRecords((previous) => [record, ...previous]);
-      appendLog('新增', record.domain, `站點：${record.site}；狀態：${record.status}；備註：${record.remark || '（空白）'}`, time);
+      appendLog('新增', record.domain, `狀態：${record.status}；備註：${record.remark || '（空白）'}`, time);
       setCurrentPage(1);
     }
     setEditModalOpen(false);
@@ -168,7 +160,7 @@ export default function DomainWhitelistPage() {
 
   const deleteRecord = (record: DomainWhitelistRecord) => {
     setRecords((previous) => previous.filter((item) => item.id !== record.id));
-    appendLog('刪除', record.domain, `刪除網域；站點：${record.site}；狀態：${record.status}；備註：${record.remark || '（空白）'}`, dayjs().format('YYYY-MM-DD HH:mm:ss'));
+    appendLog('刪除', record.domain, `刪除網域；狀態：${record.status}；備註：${record.remark || '（空白）'}`, dayjs().format('YYYY-MM-DD HH:mm:ss'));
     message.success('網域已刪除');
   };
 
@@ -178,7 +170,6 @@ export default function DomainWhitelistPage() {
       title: '網域', key: 'domain', dataIndex: 'domain', width: 280,
       render: (value: string) => <span style={{ fontFamily: 'monospace' }}>{value}</span>,
     },
-    { title: '站點', key: 'site', dataIndex: 'site', width: 100 },
     { title: '備註', key: 'remark', dataIndex: 'remark', width: 200 },
     {
       title: '狀態', key: 'status', dataIndex: 'status', width: 100,
@@ -240,13 +231,6 @@ export default function DomainWhitelistPage() {
         >
           <Form.Item name="domain" label="網域">
             <Input placeholder="請輸入網域" allowClear style={{ width: 260 }} />
-          </Form.Item>
-          <Form.Item name="site" label="站點">
-            <Select style={{ width: 130 }} options={[
-              { value: 'all', label: '全部' },
-              { value: 'Filbet', label: 'Filbet' },
-              { value: 'Filplay', label: 'Filplay' },
-            ]} />
           </Form.Item>
           <Form.Item name="status" label="狀態">
             <Select style={{ width: 120 }} options={[
@@ -311,7 +295,7 @@ export default function DomainWhitelistPage() {
           columns={columns.filter((column) => visibleColumns.includes(String(column.key)))}
           dataSource={filteredRecords}
           size={tableSize}
-          scroll={{ x: 1210 }}
+          scroll={{ x: 1110 }}
           pagination={{
             current: Math.min(currentPage, Math.max(1, Math.ceil(filteredRecords.length / pageSize))),
             pageSize,
@@ -344,7 +328,6 @@ export default function DomainWhitelistPage() {
           preserve={false}
           initialValues={editingRecord ? {
             domain: editingRecord.domain,
-            site: editingRecord.site,
             enabled: editingRecord.status === '啟用',
             remark: editingRecord.remark,
           } : { enabled: true }}
@@ -363,9 +346,6 @@ export default function DomainWhitelistPage() {
             },
           ]}>
             <Input placeholder="例如：filplay.com" disabled={!!editingRecord} />
-          </Form.Item>
-          <Form.Item name="site" label="站點" rules={[{ required: true, message: '請選擇站點' }]}>
-            <Radio.Group options={['Filbet', 'Filplay']} />
           </Form.Item>
           <Form.Item name="enabled" label="狀態" valuePropName="checked">
             <Switch checkedChildren="啟用" unCheckedChildren="停用" />

@@ -1,11 +1,9 @@
-export type DomainWhitelistSite = 'Filbet' | 'Filplay';
 export type DomainWhitelistStatus = '啟用' | '停用';
 export type DomainWhitelistAction = '新增' | '編輯' | '啟用' | '停用' | '刪除';
 
 export interface DomainWhitelistRecord {
   id: number;
   domain: string;
-  site: DomainWhitelistSite;
   status: DomainWhitelistStatus;
   remark: string;
   updatedBy: string;
@@ -25,7 +23,6 @@ export const initialDomainWhitelistRecords: DomainWhitelistRecord[] = [
   {
     id: 1,
     domain: 'filplay.com',
-    site: 'Filplay',
     status: '啟用',
     remark: 'Filplay 正式站',
     updatedBy: 'admin_darren',
@@ -34,7 +31,6 @@ export const initialDomainWhitelistRecords: DomainWhitelistRecord[] = [
   {
     id: 2,
     domain: 'client-filplay.filbet2025.com',
-    site: 'Filplay',
     status: '啟用',
     remark: 'Filplay SIT',
     updatedBy: 'admin_qa01',
@@ -43,7 +39,6 @@ export const initialDomainWhitelistRecords: DomainWhitelistRecord[] = [
   {
     id: 3,
     domain: 'client-fat.filbet2025.com',
-    site: 'Filbet',
     status: '停用',
     remark: 'Filbet FAT 測試',
     updatedBy: 'admin_qa01',
@@ -58,7 +53,7 @@ export const initialDomainWhitelistChangeLogs: DomainWhitelistChangeLog[] = [
     operator: 'admin_darren',
     action: '新增',
     domain: 'filplay.com',
-    changes: '站點：Filplay；狀態：啟用；備註：Filplay 正式站',
+    changes: '狀態：啟用；備註：Filplay 正式站',
   },
   {
     id: 3,
@@ -66,7 +61,7 @@ export const initialDomainWhitelistChangeLogs: DomainWhitelistChangeLog[] = [
     operator: 'admin_qa01',
     action: '新增',
     domain: 'client-filplay.filbet2025.com',
-    changes: '站點：Filplay；狀態：啟用；備註：Filplay SIT',
+    changes: '狀態：啟用；備註：Filplay SIT',
   },
   {
     id: 2,
@@ -82,6 +77,6 @@ export const initialDomainWhitelistChangeLogs: DomainWhitelistChangeLog[] = [
     operator: 'admin_qa01',
     action: '新增',
     domain: 'client-fat.filbet2025.com',
-    changes: '站點：Filbet；狀態：啟用；備註：Filbet FAT 測試',
+    changes: '狀態：啟用；備註：Filbet FAT 測試',
   },
 ];
