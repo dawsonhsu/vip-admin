@@ -5,6 +5,7 @@ import { pagcorSiteLabels, type PagcorSite } from '@/components/PagcorSiteContex
 dayjs.extend(utc);
 export const centerPath = '/pagcor-admin/export-center';
 export const currentAccount = 'darren@filbetph.com';
+export const PER_USER_LIMIT = 3;
 export const reportNames = ['Pagcor税收报表', '门店税收报表'] as const;
 export const exportNames = ['会员列表', '操作查询', '存款记录', '提款记录', ...reportNames, '交易记录', '全平台投注记录'] as const;
 export const statuses = ['排队中', '导出中', '已完成', '导出失败', '已取消', '已过期', '无数据'] as const;
@@ -40,7 +41,6 @@ export interface ExportTask {
   logs: DownloadRecord[];
   csv?: string;
   // 仅模拟执行时使用，实际开始／结束时间在状态变化时写入。
-  runAt?: number;
   finishAt?: number;
   sample?: boolean;
 }
@@ -48,6 +48,9 @@ export interface ExportTask {
 export const hasFile = (task: ExportTask) => task.status === '已完成' || task.status === '已过期';
 export const expires = (task: ExportTask) => hasFile(task) && task.ended ? task.ended + 7 * day : undefined;
 export const isBusy = (task: ExportTask) => task.status === '排队中' || task.status === '导出中';
+export const queuedTasks = (tasks: ExportTask[]) => tasks
+  .filter(task => task.status === '排队中')
+  .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id, 'en', { numeric: true }));
 export const fileType = (task: ExportTask) => task.rows > 1000000 ? 'ZIP' : 'CSV';
 export const fileName = (task: ExportTask) =>
   [pagcorSiteLabels[task.site], task.name, timeText(task.created, 'YYYYMMDD_HHmm'), task.id].join('_') + '.' + fileType(task).toLowerCase();
@@ -98,8 +101,14 @@ export function sampleTasks(now: number): ExportTask[] {
     };
     const [tax, shop] = reportNames;
     const combined = site === 'all';
-    add(combined ? tax : '会员列表', '排队中', 1, 128);
-    add(combined ? shop : '存款记录', '导出中', 3, 450);
+    if (site === 'filbet') {
+      add('会员列表', '排队中', 1, 128);
+      add('存款记录', '导出中', 5, 450);
+    } else if (site === 'filplay') {
+      add('提款记录', '排队中', 2, 265, 'compliance02');
+    } else {
+      add(tax, '排队中', 3, 57, 'auditor01');
+    }
     add(combined ? tax : '全平台投注记录', '已完成', 12, combined ? 57 : 1256800);
     add(shop, '已完成', 19, 21, 'auditor01');
     add(combined ? shop : '提款记录', '导出失败', 26, 318);

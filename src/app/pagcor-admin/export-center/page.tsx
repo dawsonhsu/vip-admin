@@ -60,13 +60,16 @@ function CopyButton({ value, id }: { value: string; id: string }) {
   </Tooltip></>;
 }
 
-function StateText({ status }: { status: Status }) {
+function StateText({ task }: { task: ExportTask }) {
+  const { queuePositions } = useExports();
+  const { status } = task;
   const { token } = theme.useToken();
   const colors: Partial<Record<Status, string>> = {
     已完成: token.colorSuccessText, 导出失败: token.colorErrorText, 排队中: token.colorWarningText,
     导出中: token.colorInfoText,
   };
-  return <span style={{ color: colors[status] ?? token.colorTextSecondary }}>{status}</span>;
+  const label = status === '排队中' ? `排队中（第 ${queuePositions.get(task.id)} 位）` : status;
+  return <span style={{ color: colors[status] ?? token.colorTextSecondary, whiteSpace: 'nowrap' }}>{label}</span>;
 }
 
 const logColumns: ColumnsType<DownloadRecord> = [
@@ -88,7 +91,7 @@ function TaskDetails({ task, close }: { task: ExportTask; close: () => void }) {
           <Descriptions.Item label="导出功能">{task.name}</Descriptions.Item>
           <Descriptions.Item label="站点">{pagcorSiteLabels[task.site]}</Descriptions.Item>
           <Descriptions.Item label="申请账号">{task.account}</Descriptions.Item>
-          <Descriptions.Item label="任务状态" span={2}><StateText status={task.status} /></Descriptions.Item>
+          <Descriptions.Item label="任务状态" span={2}><StateText task={task} /></Descriptions.Item>
         </Descriptions>
         <div>
           <Space><Text strong>导出条件</Text><CopyButton id="payload" value={task.payload} /></Space>
@@ -151,8 +154,8 @@ const columns: ColumnsType<ExportTask> = [
   { key: 'ended', title: '完成时间', width: 98, render: (_, t) => timeText(t.ended) },
   { key: 'rows', title: '数据笔数', width: 88, align: 'right', render: (_, t) => rowCount(t) },
   { key: 'size', title: '文件大小', width: 86, align: 'right', render: (_, t) => fileSize(t) },
-  { key: 'status', title: '任务状态', width: 82, align: 'center',
-    render: (_, t) => <StateText status={t.status} /> },
+  { key: 'status', title: '任务状态', width: 142, align: 'center',
+    render: (_, t) => <StateText task={t} /> },
   { key: 'expires', title: '到期时间', width: 98, render: (_, t) => timeText(expires(t)) },
 ];
 

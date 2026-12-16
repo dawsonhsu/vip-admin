@@ -1,28 +1,29 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, message, notification } from 'antd';
 import { usePathname, useRouter } from 'next/navigation';
 import { usePagcorSite, pagcorSiteLabels } from './PagcorSiteContext';
 import { downloadCsv, toCsvCell } from '@/lib/pagcorReportUtils';
 import {
   centerPath, currentAccount, day, expires, fileName, fileType, isBusy, limits,
-  makePayload, sampleTasks, type ExportName, type ExportTask, type Role,
+  makePayload, PER_USER_LIMIT, queuedTasks, sampleTasks, type ExportName, type ExportTask, type Role,
 } from '@/data/pagcorExportData';
 
 type Request = Pick<ExportTask, 'name' | 'payload' | 'rows' | 'csv' | 'size'>;
 interface ExportContextValue {
   tasks: ExportTask[];
+  queuePositions: ReadonlyMap<string, number>;
   role: Role;
   setRole: (role: Role) => void;
-  submit: (request: Request) => void;
+  submit: (buildRequest: () => Request | undefined) => void;
   cancel: (id: string) => void;
   retry: (id: string) => void;
   download: (id: string) => void;
   refresh: () => void;
 }
 const ExportContext = createContext<ExportContextValue | null>(null);
-const storageKey = 'pagcor-export-demo-v2';
+const storageKey = 'pagcor-export-demo-v3';
 
 export function useExports() {
   const value = useContext(ExportContext);
@@ -38,7 +39,7 @@ export function useExportAction<T>(
 ) {
   const { submit } = useExports();
   const [api, holder] = message.useMessage();
-  const run = () => {
+  const run = () => submit(() => {
     const limit = limits[name];
     const range = 'dateRange' in filters ? filters.dateRange : null;
     if (limit && (!Array.isArray(range) || !range[0] || !range[1] ||
@@ -56,8 +57,8 @@ export function useExportAction<T>(
       columns.map(([label]) => toCsvCell(label)).join(','),
       ...rows.map((row, i) => columns.map(([, get]) => toCsvCell(get(row, i))).join(',')),
     ].join('\r\n');
-    submit({ name, payload: makePayload(filters), rows: rows.length, csv, size: new Blob([csv]).size + 3 });
-  };
+    return { name, payload: makePayload(filters), rows: rows.length, csv, size: new Blob([csv]).size + 3 };
+  });
   return { run, holder };
 }
 
@@ -69,6 +70,9 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
   const [notice, noticeHolder] = notification.useNotification({ maxCount: 3 });
   const [role, setRole] = useState<Role>('self');
   const [tasks, setTasks] = useState<ExportTask[]>([]);
+  const queuePositions = useMemo(() => new Map(
+    queuedTasks(tasks).map((task, i) => [task.id, i + 1]),
+  ), [tasks]);
   const latest = useRef<ExportTask[]>([]);
 
   function save(next: ExportTask[]) {
@@ -91,27 +95,19 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
     }}>前往导出中心</Button>
   );
 
-  // Only start the illustrative timers when that site's examples are first viewed.
-  useEffect(() => {
-    if (path !== centerPath) return;
-    const now = Date.now();
-    const next = latest.current.map(t => {
-      if (t.site !== site || !t.sample || !isBusy(t) || t.finishAt) return t;
-      return t.status === '排队中'
-        ? { ...t, runAt: now + 45000, finishAt: now + 60000 }
-        : { ...t, finishAt: now + 45000 };
-    });
-    save(next);
-  }, [site, path]);
-
-  function refresh() {
+  function refresh(startDemo = path === centerPath) {
     const now = Date.now();
     let changed = false;
     const next = latest.current.map((task): ExportTask => {
-      if (isBusy(task) && task.finishAt && now >= task.finishAt) {
+      // Start the sample clock on first viewing the center or submitting an export.
+      if (startDemo && task.status === '导出中' && !task.finishAt) {
+        changed = true;
+        return { ...task, finishAt: now + 45000 };
+      }
+      if (task.status === '导出中' && task.finishAt && now >= task.finishAt) {
         changed = true;
         const result: ExportTask = {
-          ...task, started: task.started ?? task.runAt, ended: task.finishAt,
+          ...task, ended: task.finishAt,
           status: task.rows ? '已完成' : '无数据',
         };
         if (!task.sample && task.finishAt + 7 * day > now) {
@@ -124,16 +120,20 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
         }
         task = result;
       }
-      if (task.status === '排队中' && task.runAt && now >= task.runAt) {
-        changed = true;
-        return { ...task, status: '导出中', started: task.runAt };
-      }
       if (task.status === '已完成' && now >= expires(task)!) {
         changed = true;
         return { ...task, status: '已过期', csv: undefined };
       }
       return task;
     });
+    // One execution slot shared by all sites and accounts, in the displayed queue order.
+    if (!next.some(task => task.status === '导出中')) {
+      const first = queuedTasks(next)[0];
+      if (first && now >= first.created + 3000) {
+        changed = true;
+        next[next.indexOf(first)] = { ...first, status: '导出中', started: now, finishAt: now + 5000 };
+      }
+    }
     if (changed) save(next);
   }
   useEffect(() => {
@@ -142,10 +142,16 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
     return () => window.clearInterval(timer);
   }, [site, path, notice, toast]);
 
-  function submit(request: Request) {
-    refresh();
-    const own = (t: ExportTask) => t.account === currentAccount && site === t.site;
-    if (latest.current.some(t => own(t) && isBusy(t) && t.name === request.name && t.payload === request.payload)) {
+  function submit(buildRequest: () => Request | undefined) {
+    refresh(true);
+    const active = latest.current.filter(t => t.account === currentAccount && isBusy(t));
+    if (active.length >= PER_USER_LIMIT) {
+      toast.warning(`您已有 ${PER_USER_LIMIT} 笔导出任务处理中，请待完成后再申请。`);
+      return;
+    }
+    const request = buildRequest();
+    if (!request) return;
+    if (active.some(t => t.site === site && t.name === request.name && t.payload === request.payload)) {
       toast.warning('已有相同条件的导出任务正在处理中。');
       return;
     }
@@ -153,7 +159,6 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
     const id = 'EXP' + (Number(latest.current[0].id.slice(3)) + 1);
     const task: ExportTask = {
       ...request, id, account: currentAccount, site, created, status: '排队中', logs: [],
-      runAt: created + 3000, finishAt: created + 8000,
     };
     save([task, ...latest.current]);
     toast.success({ content: <>导出任务已建立，可至导出中心查看。{go(task)}</>, duration: 6 });
@@ -177,7 +182,7 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
     const task = find(id);
     if (!task || task.account !== currentAccount || isBusy(task) || task.status === '已完成') return;
     const { name, payload, rows, size, csv } = task;
-    submit({ name, payload, rows, size, csv });
+    submit(() => ({ name, payload, rows, size, csv }));
   }
   function download(id: string) {
     const task = find(id);
@@ -197,7 +202,7 @@ export function PagcorExportProvider({ children }: { children: React.ReactNode }
   }
 
   return (
-    <ExportContext.Provider value={{ tasks, role, setRole, submit, cancel, retry, download, refresh }}>
+    <ExportContext.Provider value={{ tasks, queuePositions, role, setRole, submit, cancel, retry, download, refresh }}>
       {toastHolder}{noticeHolder}{children}
     </ExportContext.Provider>
   );
