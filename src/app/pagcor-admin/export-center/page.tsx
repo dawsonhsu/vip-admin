@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import {
-  Button, Card, Checkbox, Col, DatePicker, Descriptions, Dropdown, Form, Grid, Input,
+  Button, Card, Checkbox, Col, ConfigProvider, DatePicker, Descriptions, Dropdown, Form, Grid, Input,
   Modal, Popover, Row, Select, Space, Table, Tooltip, Typography, message, theme,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -146,15 +146,15 @@ function TaskActions({ task }: { task: ExportTask }) {
 }
 
 const columns: ColumnsType<ExportTask> = [
-  { key: 'id', title: '任务编号', width: 122, dataIndex: 'id', render: (id: string) =>
+  { key: 'id', title: '任务编号', width: 120, dataIndex: 'id', render: (id: string) =>
     <Space size={2}>{id}<CopyButton value={id} id={id} /></Space> },
-  { key: 'name', title: '导出功能', width: 122, dataIndex: 'name' },
-  { key: 'account', title: '申请账号', width: 163, dataIndex: 'account', ellipsis: true },
+  { key: 'name', title: '导出功能', width: 120, dataIndex: 'name' },
+  { key: 'account', title: '申请账号', width: 158, dataIndex: 'account', ellipsis: true },
   { key: 'created', title: '申请时间', width: 98, render: (_, t) => timeText(t.created) },
   { key: 'ended', title: '完成时间', width: 98, render: (_, t) => timeText(t.ended) },
-  { key: 'rows', title: '数据笔数', width: 88, align: 'right', render: (_, t) => rowCount(t) },
-  { key: 'size', title: '文件大小', width: 86, align: 'right', render: (_, t) => fileSize(t) },
-  { key: 'status', title: '任务状态', width: 142, align: 'center',
+  { key: 'rows', title: '数据笔数', width: 84, align: 'right', render: (_, t) => rowCount(t) },
+  { key: 'size', title: '文件大小', width: 80, align: 'right', render: (_, t) => fileSize(t) },
+  { key: 'status', title: '任务状态', width: 136, align: 'center',
     render: (_, t) => <StateText task={t} /> },
   { key: 'expires', title: '到期时间', width: 98, render: (_, t) => timeText(expires(t)) },
 ];
@@ -193,7 +193,7 @@ function Center() {
     setPage(1);
   };
   const allColumns: ColumnsType<ExportTask> = [...columns, {
-    title: '操作', key: 'actions', width: 140, fixed: 'right', align: 'center',
+    title: '操作', key: 'actions', width: 122, fixed: 'right', align: 'center',
     render: (_, task) => <Space size={4}>
       <Button type="link" size="small" style={{ paddingInline: 3 }} data-e2e-id={'export-center-detail-' + task.id}
         onClick={() => setSelected(task.id)}>详情</Button>
@@ -205,7 +205,7 @@ function Center() {
     return {
       ...c,
       fixed: screens.lg || c.key === 'actions' ? c.fixed : undefined,
-      width: (screens.xxl && isDate ? 152 : Number(c.width)) + (density === 'small' ? 0 : 16),
+      width: screens.xxl && isDate ? 142 : c.width,
     };
   });
   return (
@@ -299,14 +299,18 @@ function Center() {
             </Popover>
           </Space>
         </div>
-        <Table<ExportTask> data-e2e-id="export-center-table" rowKey="id" columns={active} dataSource={filtered}
-          size={density} scroll={{ x: active.reduce((sum, c) => sum + Number(c.width), 0) }}
-          locale={{ emptyText: '查无记录。' }}
-          onRow={t => ({ 'data-e2e-id': 'export-center-table-row-' + t.id } as React.HTMLAttributes<HTMLTableRowElement>)}
-          pagination={{ current: page, pageSize: size, showQuickJumper: true, showSizeChanger: true,
-            showTotal: total => '共 ' + total + ' 条数据',
-            onChange: (next, n) => { setPage(size === n ? next : 1); setSize(n); },
-          }} />
+        <ConfigProvider theme={{ components: { Table: {
+          cellPaddingInline: 6, cellPaddingInlineMD: 6, cellPaddingInlineSM: 6,
+        } } }}>
+          <Table<ExportTask> data-e2e-id="export-center-table" rowKey="id" columns={active} dataSource={filtered}
+            size={density} scroll={{ x: active.reduce((sum, c) => sum + Number(c.width), 0) }}
+            locale={{ emptyText: '查无记录。' }}
+            onRow={t => ({ 'data-e2e-id': 'export-center-table-row-' + t.id } as React.HTMLAttributes<HTMLTableRowElement>)}
+            pagination={{ current: page, pageSize: size, showQuickJumper: true, showSizeChanger: true,
+              showTotal: total => '共 ' + total + ' 条数据',
+              onChange: (next, n) => { setPage(size === n ? next : 1); setSize(n); },
+            }} />
+        </ConfigProvider>
       </Card>
       {detail && <TaskDetails task={detail} close={() => setSelected('')} />}
     </div>
