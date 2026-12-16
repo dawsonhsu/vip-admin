@@ -1,12 +1,12 @@
 'use client';
 
+import { useExportAction } from '@/components/PagcorExportContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Form, Row, Select, Space, Table, Typography } from 'antd';
 import {
   ColumnHeightOutlined, FolderOpenOutlined, ReloadOutlined, SettingOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { usePagcorSite } from '@/components/PagcorSiteContext';
 import PagcorGgrInfo from '@/components/PagcorGgrInfo';
 import {
@@ -18,11 +18,9 @@ import {
 import {
   scopePagcorShopReport,
   derivePagcorAmounts,
-  downloadCsv,
   formatPagcorAmount,
   rangeOf,
   seedForPagcorDateRange,
-  toCsvCell,
   type PagcorQuickRange,
   type PagcorShopAmountsRow,
 } from '@/lib/pagcorReportUtils';
@@ -114,13 +112,7 @@ export default function ShopTaxReportPage() {
     setFilters({ dateRange: rangeOf('month') });
   };
 
-  const onExport = () => {
-    const lines = [
-      exportColumns.map(([title]) => title).join(','),
-      ...filteredData.map((row) => exportColumns.map(([, get]) => toCsvCell(get(row))).join(',')),
-    ];
-    downloadCsv(`门店税收报表_${dayjs().format('YYYYMMDD_HHmmss')}.csv`, lines.join('\n'));
-  };
+  const { run: onExport, holder: exportMessages } = useExportAction('门店税收报表', filters, filteredData, exportColumns);
 
   const columns: ColumnsType<PagcorShopAmountsRow> = [
     { title: '门店', dataIndex: 'shop', width: 360, align: 'center', fixed: 'left', ellipsis: true },
@@ -179,6 +171,7 @@ export default function ShopTaxReportPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Title level={5} style={{ margin: 0 }}>门店税收报表</Title>
           <Space>
+            {exportMessages}
             <Button data-e2e-id="report-shop-toolbar-export-btn" type="primary" icon={<FolderOpenOutlined />} onClick={onExport}>导 出</Button>
             <Button
               data-e2e-id="report-shop-toolbar-refresh-btn"

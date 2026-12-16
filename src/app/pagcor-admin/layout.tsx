@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { ConfigProvider, theme as antdTheme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { PagcorSiteProvider } from '@/components/PagcorSiteContext';
+import { PagcorExportProvider } from '@/components/PagcorExportContext';
 import PagcorLayout from '@/components/PagcorLayout';
 
 export default function PagcorRootLayout({ children }: { children: React.ReactNode }) {
@@ -50,9 +51,11 @@ export default function PagcorRootLayout({ children }: { children: React.ReactNo
       }}
     >
       <PagcorSiteProvider>
-        <PagcorLayout isDark={isDark} onThemeChange={handleThemeChange}>
-          {children}
-        </PagcorLayout>
+        <PagcorExportProvider>
+          <PagcorLayout isDark={isDark} onThemeChange={handleThemeChange}>
+            {children}
+          </PagcorLayout>
+        </PagcorExportProvider>
       </PagcorSiteProvider>
     </ConfigProvider>
   );

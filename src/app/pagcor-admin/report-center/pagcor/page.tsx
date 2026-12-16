@@ -1,12 +1,12 @@
 'use client';
 
+import { useExportAction } from '@/components/PagcorExportContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Form, Row, Select, Space, Table, Typography } from 'antd';
 import {
   ColumnHeightOutlined, FolderOpenOutlined, ReloadOutlined, SettingOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { usePagcorSite } from '@/components/PagcorSiteContext';
 import PagcorGgrInfo from '@/components/PagcorGgrInfo';
 import { filplayShop, pagcorShopNamesForSite } from '@/data/pagcorShopData';
@@ -20,11 +20,9 @@ import {
   pagcorSiteShare,
   scopePagcorAmounts,
   derivePagcorAmounts,
-  downloadCsv,
   formatPagcorAmount,
   rangeOf,
   seedForPagcorDateRange,
-  toCsvCell,
   type PagcorQuickRange,
 } from '@/lib/pagcorReportUtils';
 
@@ -124,13 +122,7 @@ export default function PagcorTaxReportPage() {
     setFilters({ dateRange: rangeOf('month') });
   };
 
-  const onExport = () => {
-    const lines = [
-      exportColumns.map(([title]) => title).join(','),
-      ...filteredData.map((row, index) => exportColumns.map(([, get]) => toCsvCell(get(row, index))).join(',')),
-    ];
-    downloadCsv(`Pagcor税收报表_${dayjs().format('YYYYMMDD_HHmmss')}.csv`, lines.join('\n'));
-  };
+  const { run: onExport, holder: exportMessages } = useExportAction('Pagcor税收报表', filters, filteredData, exportColumns);
 
   const quickButtons: Array<{ key: PagcorQuickRange; label: string }> = [
     { key: 'today', label: '今 日' },
@@ -228,6 +220,7 @@ export default function PagcorTaxReportPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Title level={5} style={{ margin: 0 }}>Pagcor税收报表</Title>
           <Space>
+            {exportMessages}
             <Button data-e2e-id="report-pagcor-toolbar-export-btn" type="primary" icon={<FolderOpenOutlined />} onClick={onExport}>导 出</Button>
             <Button
               data-e2e-id="report-pagcor-toolbar-refresh-btn"

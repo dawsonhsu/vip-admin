@@ -1,5 +1,6 @@
 'use client';
 
+import { useExportAction } from '@/components/PagcorExportContext';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Card, Table, Input, DatePicker, Button, Space, Typography, Form, Select, Row, Col, Modal,
@@ -11,7 +12,7 @@ import type { ColumnsType } from 'antd/es/table';
 import dayjs, { Dayjs } from 'dayjs';
 import { usePagcorSite } from '@/components/PagcorSiteContext';
 import { filplayShop, pagcorShopNamesForSite } from '@/data/pagcorShopData';
-import { downloadCsv, rangeOf, toCsvCell, type PagcorQuickRange } from '@/lib/pagcorReportUtils';
+import { rangeOf, type PagcorQuickRange } from '@/lib/pagcorReportUtils';
 import {
   generatePagcorBetRecords,
   pagcorProviders,
@@ -122,13 +123,7 @@ export default function AllPlatRecordsPage() {
     setFilters({ timeType: 'bet', dateRange: rangeOf('month') });
   };
 
-  const onExport = () => {
-    const lines = [
-      exportColumns.map(([title]) => title).join(','),
-      ...filteredData.map((r) => exportColumns.map(([, get]) => toCsvCell(get(r))).join(',')),
-    ];
-    downloadCsv(`全平台投注记录_${dayjs().format('YYYYMMDD_HHmmss')}.csv`, lines.join('\n'));
-  };
+  const { run: onExport, holder: exportMessages } = useExportAction('全平台投注记录', filters, filteredData, exportColumns);
 
   // Multi 的 JP 詳情欄位
   const jpDetailColumns: ColumnsType<PagcorJpDetail> = [
@@ -332,6 +327,7 @@ export default function AllPlatRecordsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Title level={5} style={{ margin: 0 }}>全平台投注记录</Title>
           <Space>
+            {exportMessages}
             <Button data-e2e-id="all-plat-records-toolbar-export-btn" type="primary" icon={<FolderOpenOutlined />} onClick={onExport}>
               导 出
             </Button>

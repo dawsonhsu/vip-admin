@@ -1,5 +1,6 @@
 'use client';
 
+import { useExportAction } from '@/components/PagcorExportContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Checkbox, Col, DatePicker, Dropdown, Form, Input, Popover, Row, Select, Space, Table, Typography } from 'antd';
 import { ColumnHeightOutlined, FolderOpenOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -7,7 +8,7 @@ import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
 import { usePagcorSite, type PagcorDataSite } from '@/components/PagcorSiteContext';
 import { generatePagcorDeposits, pagcorDepositChannels, type PagcorDeposit, pagcorDepositStatuses } from '@/data/pagcorFinanceData';
-import { downloadCsv, formatPagcorAmount, rangeOf, toCsvCell, type PagcorQuickRange } from '@/lib/pagcorReportUtils';
+import { formatPagcorAmount, rangeOf, type PagcorQuickRange } from '@/lib/pagcorReportUtils';
 
 const { Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -134,13 +135,7 @@ export default function DepositRecordsPage() {
     setCurrent(1);
   };
 
-  const onExport = () => {
-    const lines = [
-      exportColumns.map(([title]) => title).map(toCsvCell).join(','),
-      ...filteredData.map((record) => exportColumns.map(([, get]) => get(record)).map(toCsvCell).join(',')),
-    ];
-    downloadCsv(`存款记录_${dayjs().format('YYYYMMDD_HHmmss')}.csv`, lines.join('\n'));
-  };
+  const { run: onExport, holder: exportMessages } = useExportAction('存款记录', filters, filteredData, exportColumns);
 
   return (
     <div>
@@ -207,6 +202,7 @@ export default function DepositRecordsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Title level={5} style={{ margin: 0 }}>存款记录</Title>
           <Space>
+            {exportMessages}
             <Button data-e2e-id="deposit-records-toolbar-export-btn" type="primary" icon={<FolderOpenOutlined />} onClick={onExport}>导 出</Button>
             <Button data-e2e-id="deposit-records-toolbar-refresh-btn" aria-label="刷新" icon={<ReloadOutlined />}
               onClick={() => { setFilters({ ...filters }); setCurrent(1); }} />

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Layout, Menu, Typography, Switch, Space, Avatar, Dropdown, Breadcrumb, Segmented, Divider, ConfigProvider } from 'antd';
 import {
+  DownloadOutlined,
   TeamOutlined,
   DesktopOutlined,
   DollarOutlined,
@@ -21,6 +22,7 @@ import {
   TrophyOutlined,
 } from '@ant-design/icons';
 import { usePagcorSite, pagcorSiteLabels, type PagcorSite } from '@/components/PagcorSiteContext';
+import { centerPath, currentAccount } from '@/data/pagcorExportData';
 import type { MenuProps } from 'antd';
 
 const { Sider, Content, Header } = Layout;
@@ -61,6 +63,9 @@ const menuItems: MenuItem[] = [
     ],
   },
   {
+    key: centerPath, icon: <DownloadOutlined />, label: <span data-e2e-id="pagcor-menu-export-center">导出中心</span>,
+  },
+  {
     key: 'transaction', icon: <SwapOutlined />, label: <span data-e2e-id="pagcor-menu-transaction">交易管理</span>,
     children: [
       { key: '/pagcor-admin/transaction/transaction-records', label: <span data-e2e-id="pagcor-menu-transaction-records">交易记录</span> },
@@ -88,6 +93,7 @@ const menuItems: MenuItem[] = [
 ];
 
 const breadcrumbMap: Record<string, string[]> = {
+  [centerPath]: ['导出中心'],
   '/pagcor-admin/member/member-list': ['会员管理', '会员列表'],
   '/pagcor-admin/backend/merchant': ['后台管理', '门店管理'],
   '/pagcor-admin/finance/deposit-records': ['财务管理', '财务记录', '存款记录'],
@@ -115,8 +121,8 @@ export default function PagcorLayout({ children, isDark, onThemeChange }: Pagcor
 
   useEffect(() => setMounted(true), []);
 
-  const reportOnly = site === 'all';
-  const blockedRoute = reportOnly && !pathname.startsWith('/pagcor-admin/report-center/');
+  const combined = site === 'all';
+  const blockedRoute = combined && pathname !== centerPath && !pathname.startsWith('/pagcor-admin/report-center/');
   useEffect(() => {
     if (blockedRoute) router.replace('/pagcor-admin/report-center/pagcor');
   }, [blockedRoute, pathname, router]);
@@ -180,10 +186,10 @@ export default function PagcorLayout({ children, isDark, onThemeChange }: Pagcor
           theme={isDark ? 'dark' : 'light'}
           mode="inline"
           selectedKeys={[pathname]}
-          key={reportOnly ? 'reports' : 'full'}
-          openKeys={reportOnly ? ['report-center'] : undefined}
+          key={combined ? 'reports' : 'full'}
+          openKeys={combined ? ['report-center'] : undefined}
           defaultOpenKeys={['member', 'backend', 'finance', 'report-center', 'transaction', 'game-manage', 'game-records']}
-          items={reportOnly ? menuItems.filter((item) => item?.key === 'report-center') : menuItems}
+          items={combined ? menuItems.filter((item) => item?.key === 'report-center' || item?.key === centerPath) : menuItems}
           onClick={onClick}
           style={{ background: 'transparent', borderRight: 0 }}
         />
@@ -254,7 +260,7 @@ export default function PagcorLayout({ children, isDark, onThemeChange }: Pagcor
             <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
               <Space style={{ cursor: 'pointer' }} data-e2e-id="pagcor-header-user-menu">
                 <Avatar size="small" icon={<UserOutlined />} style={{ backgroundColor: '#1668dc' }} />
-                <Text style={{ color: headerTextColor, fontSize: 13 }}>darren@filbetph.com</Text>
+                <Text style={{ color: headerTextColor, fontSize: 13 }}>{currentAccount}</Text>
               </Space>
             </Dropdown>
           </Space>

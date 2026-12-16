@@ -1,5 +1,6 @@
 'use client';
 
+import { useExportAction } from '@/components/PagcorExportContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Descriptions, Form, Input, Modal, Row, Select, Space, Table, Tooltip, Typography } from 'antd';
 import { ColumnHeightOutlined, FolderOpenOutlined, InfoCircleOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons';
@@ -8,7 +9,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { usePagcorSite, type PagcorDataSite } from '@/components/PagcorSiteContext';
 import { filplayShop, pagcorShopNamesForSite } from '@/data/pagcorShopData';
 import { generatePagcorMembers, scopePagcorMembers, pagcorMemberStates, pagcorMemberSubStates, pagcorMemberKycStatuses, type PagcorMember } from '@/data/pagcorMemberData';
-import { downloadCsv, formatPagcorAmount, rangeOf, toCsvCell, type PagcorQuickRange } from '@/lib/pagcorReportUtils';
+import { formatPagcorAmount, rangeOf, type PagcorQuickRange } from '@/lib/pagcorReportUtils';
 
 const { Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -79,10 +80,7 @@ export default function MemberListPage() {
     setActiveQuick(null);
     setFilters({});
   };
-  const onExport = () => downloadCsv(`会员列表_${dayjs().format('YYYYMMDD_HHmmss')}.csv`, [
-    exportColumns.map(([label]) => toCsvCell(label)).join(','),
-    ...filteredData.map((record) => exportColumns.map(([, get]) => toCsvCell(get(record))).join(',')),
-  ].join('\n'));
+  const { run: onExport, holder: exportMessages } = useExportAction('会员列表', filters, filteredData, exportColumns);
 
   const balanceColumn: ColumnsType<PagcorMember>[number] = {
     title: '账户余额', key: 'balance', width: 130, align: 'right',
@@ -147,6 +145,7 @@ export default function MemberListPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Title level={5} style={{ margin: 0 }}>会员列表</Title>
         <Space>
+          {exportMessages}
           <Button data-e2e-id="member-list-toolbar-export-btn" type="primary" icon={<FolderOpenOutlined />} onClick={onExport}>导 出</Button>
           <Button data-e2e-id="member-list-toolbar-refresh-btn" icon={<ReloadOutlined />} />
           <Button data-e2e-id="member-list-toolbar-density-btn" icon={<ColumnHeightOutlined />} />
