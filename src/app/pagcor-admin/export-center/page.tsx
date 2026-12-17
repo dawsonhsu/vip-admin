@@ -15,11 +15,10 @@ import { useExports } from '@/components/PagcorExportContext';
 import { pagcorSiteLabels, usePagcorSite } from '@/components/PagcorSiteContext';
 import {
   currentAccount, expires, exportNames, fileName, fileSize, fileType, hasFile, reportNames,
-  statuses, timeText, type DownloadRecord, type ExportName, type ExportTask, type Role, type Status,
+  statuses, timeFormat, timeText, type DownloadRecord, type ExportName, type ExportTask, type Role, type Status,
 } from '@/data/pagcorExportData';
 
 const { Title, Text } = Typography;
-const format = 'YYYY-MM-DD HH:mm';
 const csvHint = '使用 Excel 打开 CSV 时，请通过「数据 → 从文本/CSV」导入，并将手机号、订单号等字段设为文本，以保留完整内容。';
 const demoHint = '当前账号：' + currentAccount + '。任务仅保存在当前标签页。预置任务下载样例 CSV，多文件 ZIP 以单个 CSV 样例代替。';
 const roles: { label: string; value: Role }[] = [
@@ -174,11 +173,10 @@ function Center() {
   const names = site === 'all' ? reportNames : exportNames;
   const permitted = tasks.filter(t => t.site === site && (role !== 'self' || t.account === currentAccount));
   const detail = permitted.find(t => t.id === selected);
-  const from = filters.range[0].format(format);
-  const to = filters.range[1].format(format);
+  // The picker represents GMT+8 wall time. Include every millisecond of the last selected second.
+  const [from, to] = filters.range.map(t => t.utcOffset(480, true).startOf('second').valueOf());
   const filtered = permitted.filter(t => {
-    const stamp = timeText(t.created);
-    return stamp >= from && (rolling || stamp <= to)
+    return t.created >= from && (rolling || t.created < to + 1000)
       && (!filters.id || filters.id === t.id)
       && (!filters.name || filters.name === t.name)
       && (!filters.account?.trim() || filters.account.trim() === t.account)
@@ -205,7 +203,8 @@ function Center() {
     return {
       ...c,
       fixed: screens.lg || c.key === 'actions' ? c.fixed : undefined,
-      width: screens.xxl && isDate ? 142 : c.width,
+      width: screens.xxl && isDate ? 146 : c.width,
+      ...(isDate && { onCell: () => ({ style: { fontSize: 12.5, fontVariantNumeric: 'tabular-nums' } }) }),
     };
   });
   return (
@@ -218,8 +217,8 @@ function Center() {
           <Row gutter={[16, 0]}>
             <Col xs={24} xl={12} xxl={10}>
               <Form.Item name="range" label="申请时间" rules={[{ required: true, message: '请选择有效的申请时间区间。' }]}>
-                <DatePicker.RangePicker data-e2e-id="export-center-filter-date-range" showTime={{ format: 'HH:mm' }}
-                  format={format} placeholder={['开始时间', '结束时间']} style={{ width: '100%' }} />
+                <DatePicker.RangePicker data-e2e-id="export-center-filter-date-range" showTime={{ format: 'HH:mm:ss' }}
+                  format={timeFormat} placeholder={['开始时间', '结束时间']} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12} xl={6} xxl={7}>

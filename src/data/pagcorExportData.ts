@@ -13,7 +13,8 @@ export type ExportName = typeof exportNames[number];
 export type Status = typeof statuses[number];
 export type Role = 'self' | 'view' | 'download';
 export const day = 86400000;
-export const timeText = (ts?: number, format = 'YYYY-MM-DD HH:mm') => ts ? dayjs(ts).utcOffset(480).format(format) : '-';
+export const timeFormat = 'YYYY-MM-DD HH:mm:ss';
+export const timeText = (ts?: number, format = timeFormat) => ts ? dayjs(ts).utcOffset(480).format(format) : '-';
 export const limits: Partial<Record<ExportName, number>> = {
   '交易记录': 7, '存款记录': 31, '提款记录': 31, '全平台投注记录': 31,
 };
@@ -66,8 +67,8 @@ export function makePayload(filters: object) {
   for (const [key, value] of Object.entries(filters).sort(([a], [b]) => a.localeCompare(b))) {
     if (value == null || value === '' || (Array.isArray(value) && !value.length)) continue;
     if (key === 'dateRange') {
-      if (value[0]) data.start_time = value[0].format('YYYY-MM-DD HH:mm');
-      if (value[1]) data.end_time = value[1].format('YYYY-MM-DD HH:mm');
+      if (value[0]) data.start_time = value[0].valueOf();
+      if (value[1]) data.end_time = value[1].valueOf();
     } else data[key] = typeof value === 'string' ? value.trim() : value;
   }
   return JSON.stringify(data, null, 2);
@@ -86,7 +87,7 @@ export function sampleTasks(now: number): ExportTask[] {
         id, name, site, created, rows, status, account, sample: true,
         size: rows * (rows > 1000000 ? 36 : 160),
         payload: JSON.stringify({
-          start_time: timeText(created - day), end_time: timeText(created),
+          start_time: created - day, end_time: created,
           ...(name === '全平台投注记录' ? { timeType: 'settle' } : {}),
           ...(status === '无数据' && site !== 'all' ? { uid: '9999999999' } : {}),
         }, null, 2),
