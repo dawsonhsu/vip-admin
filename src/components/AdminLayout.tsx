@@ -8,6 +8,7 @@ import { useCompliance } from '@/components/ComplianceContext';
 import { complianceInputFromConfig, resolveCompliance } from '@/data/clientConfigData';
 import {
   TeamOutlined,
+  TagsOutlined,
   GiftOutlined,
   CalendarOutlined,
   SettingOutlined,
@@ -63,6 +64,7 @@ const menuItems: MenuItem[] = [
     label: <span data-e2e-id="layout-menu-member-mgmt">會員管理</span>,
     children: [
       { key: '/admin/members', icon: <UserOutlined />, label: <span data-e2e-id="layout-menu-members">會員列表</span> },
+      { key: '/admin/member-tags', icon: <TagsOutlined />, label: <span data-e2e-id="layout-menu-member-tags">標籤管理</span> },
       { key: '/admin/inviter-transfer-log', icon: <SwapOutlined />, label: <span data-e2e-id="layout-menu-inviter-transfer">邀請人轉移紀錄</span> },
       { key: '/admin/vip-rewards', icon: <GiftOutlined />, label: <span data-e2e-id="layout-menu-vip-rewards">VIP 獎勵表</span> },
       { key: '/admin/vip-checkin-log', icon: <CalendarOutlined />, label: <span data-e2e-id="layout-menu-vip-checkin">VIP 簽到日誌</span> },
@@ -152,6 +154,7 @@ const breadcrumbMap: Record<string, string> = {
   '/admin/kyc': 'KYC 列表',
   '/admin/kyc-review': 'KYC 複核',
   '/admin/members': '會員列表',
+  '/admin/member-tags': '標籤管理',
   '/admin/inviter-transfer-log': '邀請人轉移紀錄',
   '/admin/vip-rewards': 'VIP 獎勵表',
   '/admin/vip-checkin-log': 'VIP 簽到日誌',
@@ -183,6 +186,7 @@ const parentBreadcrumbMap: Record<string, string> = {
   '/admin/kyc': 'KYC',
   '/admin/kyc-review': 'KYC',
   '/admin/members': '會員管理',
+  '/admin/member-tags': '會員管理',
   '/admin/inviter-transfer-log': '會員管理',
   '/admin/vip-rewards': '會員管理',
   '/admin/vip-checkin-log': '會員管理',

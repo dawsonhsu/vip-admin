@@ -1,0 +1,129 @@
+.tag-list .meta small,
+.tag-panel .muted,
+.tag-panel small {
+  display: block;
+  opacity: 0.7;
+  font-size: 12px;
+}
+.tag-list .ant-btn-link {
+  padding-inline: 4px;
+}
+.tag-panel .editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 245px;
+  gap: 16px;
+  align-items: start;
+}
+.tag-panel .editor section,
+.tag-panel .preview,
+.tag-panel .box {
+  padding: 16px;
+  border: 1px solid #868d993f;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+.tag-panel .editor section:first-child {
+  padding-bottom: 32px;
+}
+.tag-panel .editor h3 {
+  margin: 0;
+}
+.tag-panel .formgrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+  margin: 14px 0;
+}
+.tag-panel .formgrid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tag-panel .group {
+  padding: 14px;
+  background: #3176e509;
+  border: 1px solid #4387ed40;
+  border-left: 3px solid #5185ce;
+  margin: 16px 0;
+  border-radius: 7px;
+}
+.tag-panel .group.depth2 {
+  border-left-color: #19a988;
+}
+.tag-panel .row,
+.tag-panel .line,
+.tag-panel .fields,
+.tag-panel .stat,
+.tag-panel .footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.tag-panel .stat,
+.tag-panel .footer {
+  justify-content: space-between;
+}
+.tag-panel .stat {
+  padding: 12px 0;
+  border-bottom: 1px solid #868d993f;
+  margin-bottom: 10px;
+}
+.tag-panel .line {
+  margin: 16px 0;
+}
+.tag-panel .row {
+  margin-bottom: 12px;
+}
+.tag-panel .rule {
+  margin-bottom: 8px;
+}
+.tag-panel .bad,
+.tag-list .bad {
+  color: #ed5757;
+  font-size: 13px;
+}
+.tag-panel .preview {
+  position: sticky;
+  top: 0;
+  background: #3078e509;
+}
+.tag-panel .big {
+  font-size: 32px;
+  color: #3487f5;
+  font-weight: 600;
+}
+.tag-panel .big small {
+  display: inline;
+}
+.tag-panel .uids {
+  max-height: 200px;
+  overflow: auto;
+  line-height: 2;
+}
+.tag-panel .ant-modal-body,
+.tag-panel .ant-drawer-body {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .tag-panel .editor {
+    grid-template-columns: 1fr;
+  }
+  .tag-panel .preview {
+    position: static;
+  }
+}
+@media (max-width: 650px) {
+  .tag-panel .formgrid {
+    grid-template-columns: 1fr;
+  }
+  .tag-panel .editor > div {
+    min-width: 0;
+  }
+  .tag-panel .group {
+    padding: 8px;
+  }
+  .tag-panel .ant-drawer-body {
+    padding: 10px;
+  }
+}

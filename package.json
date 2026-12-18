@@ -13,6 +13,7 @@
     "antd": "^5.22.0",
     "bcryptjs": "^2.4.3",
     "dayjs": "^1.11.13",
+    "fflate": "^0.8.3",
     "googleapis": "^144.0.0",
     "jsonwebtoken": "^9.0.2",
     "next": "^14.2.20",

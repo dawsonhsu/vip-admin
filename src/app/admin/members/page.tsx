@@ -10,6 +10,7 @@ import {
 import type { UploadProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useRouter } from 'next/navigation';
+import { memberTagIndex, KEY as tagStorageKey } from '../member-tags/model';
 import dayjs from 'dayjs';
 import {
   getMembers, type MemberItem,
@@ -50,6 +51,7 @@ export default function MembersPage() {
   const [form] = Form.useForm();
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [collapsed, setCollapsed] = useState(false);
+  const [tagIndex, setTagIndex] = useState<{options: {value: number; label: string}[]; matched: Record<string, number[]>}>({options: [], matched: {}});
   const [allMembers, setAllMembers] = useState<MemberItem[]>([]);
   const [mounted, setMounted] = useState(false);
   const [transferModal, setTransferModal] = useState<{ open: boolean; member: MemberItem | null }>({ open: false, member: null });
@@ -72,8 +74,24 @@ export default function MembersPage() {
 
   useEffect(() => {
     setAllMembers(getMembers());
+    const snapshot = memberTagIndex();
+    setTagIndex(snapshot);
+    const tagId = new URLSearchParams(window.location.search).get('tagId');
+    if (tagId) {
+      const values = { tagIds: [Number(tagId)], tagMode: 'all' };
+      form.setFieldsValue(values);
+      setFilters(values);
+    }
     setMounted(true);
-  }, []);
+    const syncTags = (e: StorageEvent) => {
+      if (e.key === tagStorageKey) setTagIndex(memberTagIndex());
+    };
+    window.addEventListener('storage', syncTags);
+    return () => window.removeEventListener('storage', syncTags);
+  }, [form]);
+
+  const invalidTags = (ids: number[] = []) =>
+    ids.some(id => !tagIndex.options.some(option => option.value === id));
 
   const countFieldMap: Record<string, keyof MemberItem> = {
     '存款次數': 'depositCount',
@@ -86,6 +104,12 @@ export default function MembersPage() {
 
   const filteredData = useMemo(() => {
     return allMembers.filter((item) => {
+      if (filters.tagIds?.length) {
+        if (invalidTags(filters.tagIds)) return false;
+        const tags = tagIndex.matched[item.uid] ?? [];
+        const contains = (id: number) => tags.includes(id);
+        if (filters.tagMode === 'any' ? !filters.tagIds.some(contains) : !filters.tagIds.every(contains)) return false;
+      }
       // Dynamic search field (手機號/賬號/UID)
       if (filters.searchValue) {
         const val = filters.searchValue;
@@ -145,10 +169,14 @@ export default function MembersPage() {
       }
       return true;
     });
-  }, [filters, allMembers, searchType, riskType, countType, batchUids]);
+  }, [filters, allMembers, searchType, riskType, countType, batchUids, tagIndex]);
 
   const onSearch = () => {
     const values = form.getFieldsValue();
+    if (invalidTags(values.tagIds)) {
+      message.warning('所選標籤已停用，請重新選擇');
+      return;
+    }
     if (values.inviterType === '有邀請人' && values.inviterLevel && !values.inviterPhone) {
       message.error('請先輸入邀請人手機，才能依層級篩選');
       return;
@@ -158,6 +186,7 @@ export default function MembersPage() {
 
   const onReset = () => {
     form.resetFields();
+    if (new URLSearchParams(window.location.search).has('tagId')) router.replace('/admin/members');
     setFilters({});
     setSearchType('手機號');
     setDateType('註冊時間');
@@ -257,6 +286,14 @@ export default function MembersPage() {
           </div>
         </Space>
       ),
+    },
+    {
+      title: '會員標籤',
+      key: 'memberTags',
+      width: 200,
+      render: (_, item) => tagIndex.options
+        .filter(option => tagIndex.matched[item.uid]?.includes(option.value))
+        .map(option => option.label).join('、') || '-',
     },
     {
       title: '風控等級',
@@ -408,6 +445,12 @@ export default function MembersPage() {
             </Select>
           }>
             <Input data-e2e-id="members-filter-search-value-input" placeholder={`輸入${searchType}`} allowClear style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item label="會員標籤" name="tagIds">
+            <Select data-e2e-id="members-tag-select" mode="multiple" allowClear maxTagCount={1} optionFilterProp="label" placeholder="請選擇會員標籤" style={{ width: 240 }} options={tagIndex.options} notFoundContent="暫無可用標籤" />
+          </Form.Item>
+          <Form.Item name="tagMode" initialValue="all">
+            <Select style={{width: 150}} options={[{value: 'all', label: '全部滿足 AND'}, {value: 'any', label: '任一滿足 OR'}]} />
           </Form.Item>
           <Form.Item name="memberStatus" label="會員狀態">
             <Select data-e2e-id="members-filter-member-status-select" placeholder="全部" allowClear style={{ width: 120 }}>
@@ -594,12 +637,13 @@ export default function MembersPage() {
             }
           />
         )}
+        {mounted && invalidTags(filters.tagIds) && <Alert type="warning" showIcon message="所選標籤已停用，請重新選擇" />}
         <Table
           columns={columns}
           dataSource={filteredData}
           rowKey="id"
           onRow={(record) => ({ 'data-e2e-id': `members-table-row-${record.uid}` } as React.HTMLAttributes<HTMLTableRowElement>)}
-          scroll={{ x: 3010 }}
+          scroll={{ x: 3210 }}
           pagination={{
             pageSize: 20,
             showSizeChanger: true,
