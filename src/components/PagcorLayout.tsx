@@ -19,7 +19,6 @@ import {
   FullscreenOutlined,
   LogoutOutlined,
   HomeOutlined,
-  TrophyOutlined,
 } from '@ant-design/icons';
 import { usePagcorSite, pagcorSiteLabels, type PagcorSite } from '@/components/PagcorSiteContext';
 import { centerPath, currentAccount } from '@/data/pagcorExportData';
@@ -87,7 +86,6 @@ const menuItems: MenuItem[] = [
         icon: <FileTextOutlined />,
         label: <span data-e2e-id="pagcor-menu-all-plat-records">全平台投注记录</span>,
       },
-      { key: 'jackpot-records', icon: <TrophyOutlined />, label: <span data-e2e-id="pagcor-menu-jackpot-records">Jackpot记录</span> },
     ],
   },
 ];

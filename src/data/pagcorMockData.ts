@@ -84,7 +84,7 @@ const jpTiers: Record<PagcorJpTier, { seed: number; min: number; max: number }> 
 
 const jpTierKeys: PagcorJpTier[] = ['mini', 'minor', 'major', 'grand'];
 
-// 目前僅 OP、Mi 兩家廠商有獎池；其餘廠商 JP 四欄一律為 '-'
+// OP、Mi 共用原有的隨機樣本。Spark Games 使用獨立的逐注樣本，避免改動稅報資料。
 export const pagcorJpProviders = ['op', 'mi'];
 
 // 每注提撥進獎池的比例（0.2%）
@@ -174,6 +174,8 @@ export interface PagcorBetRecord {
   drawResult: string;      // 开奖结果
   ggr: string;             // GGR
   jpContribution: string;  // JP Contribution（本注提撥進獎池的金額）
+  jpIncrement: string;
+  jpReserve: string;
   jpPayout: string;        // JP Payout（multi 為兩筆獎池加總）
   jpType: PagcorJpType | '-'; // JP Type
   seedMoney: string;       // Seed Money（multi 時為 '-'，明細內逐筆呈現）
@@ -225,9 +227,44 @@ function makeJpDetail(tier: PagcorJpTier, rnd: () => number): PagcorJpDetail {
   };
 }
 
+// 模擬後端按遊戲代碼分配。金額以萬分之一為整數單位，直接使用已認列的貢獻額。
+const sparkIncrementPercent = { 'SG-A': 50, 'SG-B': 60 };
+const sparkExamples = [
+  { code: 'SG-A', contribution: 70000, bet: '1000.00', won: false },
+  { code: 'SG-B', contribution: 70000, bet: '1000.00', won: true },
+  { code: 'SG-B', contribution: 50000, bet: '714.29', won: false },
+  { code: 'SG-A', contribution: 7, bet: '0.10', won: false },
+] as const;
+
+function sparkRecords(base: number, monthStart: number): PagcorBetRecord[] {
+  const rnd = mulberry32(2468);
+  const rows: PagcorBetRecord[] = [];
+  const amount = (units: number) => (units / 10000).toFixed(4);
+  for (const brandOwner of pagcorBrands) {
+    sparkExamples.forEach(({ code, contribution, bet, won }, index) => {
+      const increment = Math.trunc(contribution * sparkIncrementPercent[code] / 100);
+      const betTime = formatLocal(Math.max(monthStart, base - (1 + index * 13) * 1000));
+      const uid = String(5021870000246800 + rows.length);
+      const betType = won ? 3 : 1;
+      rows.push({
+        id: -(rows.length + 1), brandOwner, transactionId: hex(24, rnd),
+        gamingSite: pagcorSites[0], merchantNo: '2', onsiteBet: 'NO', onlineBet: 'YES',
+        uid, username: `user${uid.slice(-6)}`, provider: 'sg', gameType: 'specialty',
+        gameCode: code, gameName: `Spark Games · ${code}`, sportsType: '-',
+        betType, orderType: pagcorBetTypeLabels[betType], state: '已结算',
+        betAmount: bet, payout: '0.00', drawResult: '0.00', ggr: bet,
+        jpContribution: amount(contribution), jpIncrement: amount(increment),
+        jpReserve: amount(contribution - increment), jpPayout: won ? '250.00' : '-',
+        jpType: won ? 'mini' : '-', seedMoney: won ? '100.00' : '-',
+        betTime, settleTime: betTime,
+      });
+    });
+  }
+  return rows;
+}
+
 export function generatePagcorBetRecords(count: number = 200): PagcorBetRecord[] {
   const rnd = mulberry32(20260831);
-  const records: PagcorBetRecord[] = [];
   // 多筆注單會由同一批使用者反覆投注；400 筆約落在 50 位使用者。
   const uidPoolSize = Math.max(1, Math.min(count, Math.max(24, Math.ceil(count / 8))));
   const uidPool = Array.from(
@@ -238,10 +275,11 @@ export function generatePagcorBetRecords(count: number = 200): PagcorBetRecord[]
   const base = Date.now();
   const monthStart = new Date(new Date(base).getFullYear(), new Date(base).getMonth(), 1).getTime();
   const span = Math.max(base - monthStart, 6 * 3600 * 1000);
+  const records = sparkRecords(base, monthStart).slice(0, count);
 
-  for (let i = 1; i <= count; i++) {
+  for (let i = 1, remaining = count - records.length; i <= remaining; i++) {
     const uid = uidPool[Math.floor(rnd() * uidPool.length)];
-    // op / mi 是唯二有獎池的廠商，提高抽中比例，否則 JP 樣本太少看不出效果
+    // 提高 op / mi 抽中比例，確保有足夠的多獎池範例。
     const provider =
       rnd() > 0.78
         ? pagcorJpProviders[Math.floor(rnd() * pagcorJpProviders.length)]
@@ -323,6 +361,8 @@ export function generatePagcorBetRecords(count: number = 200): PagcorBetRecord[]
       drawResult: '0.00',
       ggr: settled ? (betAmount - payout).toFixed(2) : '0.00',
       jpContribution,
+      jpIncrement: '-',
+      jpReserve: '-',
       jpPayout,
       jpType,
       seedMoney,

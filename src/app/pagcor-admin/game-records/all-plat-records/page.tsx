@@ -3,7 +3,7 @@
 import { useExportAction } from '@/components/PagcorExportContext';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Card, Table, Input, DatePicker, Button, Space, Typography, Form, Select, Row, Col, Modal,
+  Card, Table, Input, DatePicker, Button, Space, Typography, Form, Select, Row, Col, Modal, Grid,
 } from 'antd';
 import {
   ReloadOutlined, FolderOpenOutlined, ColumnHeightOutlined, SettingOutlined,
@@ -32,7 +32,7 @@ const { RangePicker } = DatePicker;
 
 type QuickRange = PagcorQuickRange;
 
-// 導出欄位與表格欄位完全一致（含 JP 四欄）；Multi 的 Seed Money 同列表留空，明細只在頁面展開看
+// 導出與列表共用逐筆金額；Multi 的 Seed Money 明細只在彈窗顯示。
 const exportColumns: Array<[string, (r: PagcorBetRecord) => string]> = [
   ['品牌归属', (r) => r.brandOwner],
   ['Transaction ID', (r) => r.transactionId],
@@ -53,6 +53,8 @@ const exportColumns: Array<[string, (r: PagcorBetRecord) => string]> = [
   ['开奖结果', (r) => r.drawResult],
   ['GGR', (r) => r.ggr],
   ['JP Contribution', (r) => r.jpContribution],
+  ['Jackpot Increment', (r) => r.jpIncrement],
+  ['Jackpot Reserve', (r) => r.jpReserve],
   ['JP Payout', (r) => r.jpPayout],
   ['JP Type', (r) => (r.jpType === '-' ? '-' : pagcorJpTypeLabels[r.jpType])],
   ['Seed Money', (r) => r.seedMoney],
@@ -62,6 +64,8 @@ const exportColumns: Array<[string, (r: PagcorBetRecord) => string]> = [
 
 export default function AllPlatRecordsPage() {
   const { site } = usePagcorSite();
+  const screens = Grid.useBreakpoint();
+  const tableCard = React.useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [allRecords, setAllRecords] = useState<PagcorBetRecord[]>([]);
@@ -72,10 +76,25 @@ export default function AllPlatRecordsPage() {
   useEffect(() => {
     setAllRecords(generatePagcorBetRecords(400).map((record) => record.brandOwner === 'filplay'
       ? { ...record, gamingSite: filplayShop.name, merchantNo: String(filplayShop.id) } : record));
-    form.setFieldsValue({ timeType: 'bet', dateRange: rangeOf('month') });
-    setFilters({ timeType: 'bet', dateRange: rangeOf('month') });
+    const initial = {
+      timeType: 'bet', dateRange: rangeOf('month'),
+      provider: window.location.hash === '#jackpot' ? 'sg' : undefined,
+    };
+    form.setFieldsValue(initial);
+    setFilters(initial);
     setMounted(true);
   }, [form]);
+
+  // Jira 原型連結直接定位到 SG 拆分欄位，一般選單入口維持原始位置。
+  useEffect(() => {
+    if (!mounted || window.location.hash !== '#jackpot') return;
+    const pane = tableCard.current?.querySelector('.ant-table-content');
+    const header = pane?.querySelector<HTMLElement>('th.jp-contribution');
+    if (!pane || !header) return;
+    const fixed = pane.querySelectorAll<HTMLElement>('th.ant-table-cell-fix-left');
+    const left = Array.from(fixed).reduce((sum, cell) => sum + cell.offsetWidth, 0);
+    pane.scrollLeft = header.offsetLeft - left;
+  }, [mounted, screens.lg, screens.xl, screens.xxl]);
 
   useEffect(() => {
     setJpDetailRecord(null);
@@ -132,10 +151,10 @@ export default function AllPlatRecordsPage() {
     { title: 'Seed Money', dataIndex: 'seedMoney', width: 180, align: 'center' },
   ];
 
-  // 欄位定義 1:1 對應 admin-pagcor-fat 全平台投注记录（寬度與 fixed 皆取自線上實測）
+  // 保留足夠的捲動空間，讓三個提撥金額可並排核對。
   const columns: ColumnsType<PagcorBetRecord> = [
-    { title: '品牌归属', dataIndex: 'brandOwner', width: 150, align: 'center', fixed: 'left' },
-    { title: 'Transaction ID', dataIndex: 'transactionId', width: 480, align: 'center', fixed: 'left' },
+    { title: '品牌归属', dataIndex: 'brandOwner', width: 96, align: 'center', fixed: screens.lg ? 'left' : undefined },
+    { title: 'Transaction ID', dataIndex: 'transactionId', width: 324, align: 'center', fixed: screens.xl ? 'left' : undefined },
     { title: 'Gaming Site', dataIndex: 'gamingSite', width: 360, align: 'center', ellipsis: true },
     { title: 'Onsite Bet', dataIndex: 'onsiteBet', width: 300, align: 'center' },
     { title: 'Online Bet', dataIndex: 'onlineBet', width: 300, align: 'center' },
@@ -152,12 +171,14 @@ export default function AllPlatRecordsPage() {
     { title: '派彩', dataIndex: 'payout', width: 150, align: 'center' },
     { title: '开奖结果', dataIndex: 'drawResult', width: 150, align: 'center' },
     { title: 'GGR', dataIndex: 'ggr', width: 150, align: 'center' },
-    { title: 'JP Contribution', dataIndex: 'jpContribution', width: 170, align: 'center' },
-    { title: 'JP Payout', dataIndex: 'jpPayout', width: 150, align: 'center' },
+    { title: 'JP Contribution', dataIndex: 'jpContribution', className: 'jp-contribution', width: 144, align: 'center' },
+    { title: 'Jackpot Increment', dataIndex: 'jpIncrement', width: 160, align: 'center' },
+    { title: 'Jackpot Reserve', dataIndex: 'jpReserve', width: 150, align: 'center' },
+    { title: 'JP Payout', dataIndex: 'jpPayout', width: 112, align: 'center' },
     {
       title: 'JP Type',
       dataIndex: 'jpType',
-      width: 130,
+      width: 96,
       align: 'center',
       render: (value: PagcorBetRecord['jpType'], record) => {
         if (value === '-') return '-';
@@ -173,9 +194,9 @@ export default function AllPlatRecordsPage() {
         );
       },
     },
-    { title: 'Seed Money', dataIndex: 'seedMoney', width: 150, align: 'center' },
+    { title: 'Seed Money', dataIndex: 'seedMoney', width: 124, align: 'center' },
     { title: '结算时间', dataIndex: 'settleTime', width: 200, align: 'center' },
-    { title: '投注时间', dataIndex: 'betTime', width: 200, align: 'center', fixed: 'right' },
+    { title: '投注时间', dataIndex: 'betTime', width: 176, align: 'center', fixed: screens.xxl ? 'right' : undefined },
   ];
 
   const quickButtons: Array<{ key: QuickRange; label: string }> = [
@@ -243,7 +264,7 @@ export default function AllPlatRecordsPage() {
                   allowClear
                   showSearch
                   optionFilterProp="label"
-                  options={pagcorProviders.map((p) => ({ label: p, value: p }))}
+                  options={[{ label: 'sg · Spark Games', value: 'sg' }, ...pagcorProviders.map((p) => ({ label: p, value: p }))]}
                 />
               </Form.Item>
             </Col>
@@ -323,7 +344,7 @@ export default function AllPlatRecordsPage() {
       </Card>
 
       {/* Table Card */}
-      <Card data-e2e-id="all-plat-records-table-card">
+      <Card ref={tableCard} data-e2e-id="all-plat-records-table-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Title level={5} style={{ margin: 0 }}>全平台投注记录</Title>
           <Space>
@@ -341,7 +362,7 @@ export default function AllPlatRecordsPage() {
           dataSource={mounted ? filteredData : []}
           rowKey="id"
           onRow={(record) => ({ 'data-e2e-id': `all-plat-records-table-row-${record.id}` } as React.HTMLAttributes<HTMLTableRowElement>)}
-          scroll={{ x: 4930 }}
+          scroll={{ x: columns.reduce((sum, col) => sum + Number(col.width), 0) }}
           pagination={{
             pageSize: 20,
             showSizeChanger: true,
