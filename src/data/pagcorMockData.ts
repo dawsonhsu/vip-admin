@@ -227,23 +227,39 @@ function makeJpDetail(tier: PagcorJpTier, rnd: () => number): PagcorJpDetail {
   };
 }
 
-// 模擬後端按遊戲代碼分配。金額以萬分之一為整數單位，直接使用已認列的貢獻額。
-const sparkIncrementPercent = { 'SG-A': 50, 'SG-B': 60 };
+// 原型的時間均以距今秒數表示。SG-B 在倒數 35 秒時由 50／50 改成 60／40。
+// 每款遊戲由新到舊排列。最早一筆設定生效前沒有拆分結果。
+type SparkRatio = { secondsAgo: number; increment: number; reserve: number };
+const sparkRatioHistory: Partial<Record<string, SparkRatio[]>> = {
+  'SG-A': [{ secondsAgo: 85, increment: 50, reserve: 50 }],
+  'SG-B': [
+    { secondsAgo: 35, increment: 60, reserve: 40 },
+    { secondsAgo: 85, increment: 50, reserve: 50 },
+  ],
+  'SG-D': [{ secondsAgo: 85, increment: 60, reserve: 30 }],
+};
+
+// 貢獻額以萬分之一為單位，模擬結算當下已認列的金額。
 const sparkExamples = [
-  { code: 'SG-A', contribution: 70000, bet: '1000.00', won: false },
-  { code: 'SG-B', contribution: 70000, bet: '1000.00', won: true },
-  { code: 'SG-B', contribution: 50000, bet: '714.29', won: false },
-  { code: 'SG-A', contribution: 7, bet: '0.10', won: false },
+  { code: 'SG-A', contribution: 70000, bet: '1000.00', won: false, betAgo: 4, settledAgo: 1 },
+  { code: 'SG-B', contribution: 70000, bet: '1000.00', won: true, betAgo: 39, settledAgo: 14 },
+  { code: 'SG-B', contribution: 50000, bet: '714.29', won: false, betAgo: 40, settledAgo: 27 },
+  { code: 'SG-A', contribution: 7, bet: '0.10', won: false, betAgo: 44, settledAgo: 41 },
+  { code: 'SG-B', contribution: 70000, bet: '1000.00', won: false, betAgo: 56, settledAgo: 52 },
+  { code: 'SG-C', contribution: 35000, bet: '500.00', won: false, betAgo: 66, settledAgo: 61 },
+  { code: 'SG-D', contribution: 14000, bet: '200.00', won: false, betAgo: 74, settledAgo: 71 },
+  { code: 'SG-A', contribution: 70000, bet: '1000.00', won: false, betAgo: 100, settledAgo: 95 },
 ] as const;
 
-function sparkRecords(base: number, monthStart: number): PagcorBetRecord[] {
+function sparkRecords(base: number): PagcorBetRecord[] {
   const rnd = mulberry32(2468);
   const rows: PagcorBetRecord[] = [];
   const amount = (units: number) => (units / 10000).toFixed(4);
   for (const brandOwner of pagcorBrands) {
-    sparkExamples.forEach(({ code, contribution, bet, won }, index) => {
-      const increment = Math.trunc(contribution * sparkIncrementPercent[code] / 100);
-      const betTime = formatLocal(Math.max(monthStart, base - (1 + index * 13) * 1000));
+    sparkExamples.forEach(({ code, contribution, bet, won, betAgo, settledAgo }) => {
+      const ratio = sparkRatioHistory[code]?.find(item => item.secondsAgo >= settledAgo);
+      const increment = ratio && ratio.increment + ratio.reserve === 100
+        ? Math.trunc(contribution * ratio.increment / 100) : null;
       const uid = String(5021870000246800 + rows.length);
       const betType = won ? 3 : 1;
       rows.push({
@@ -253,10 +269,11 @@ function sparkRecords(base: number, monthStart: number): PagcorBetRecord[] {
         gameCode: code, gameName: `Spark Games · ${code}`, sportsType: '-',
         betType, orderType: pagcorBetTypeLabels[betType], state: '已结算',
         betAmount: bet, payout: '0.00', drawResult: '0.00', ggr: bet,
-        jpContribution: amount(contribution), jpIncrement: amount(increment),
-        jpReserve: amount(contribution - increment), jpPayout: won ? '250.00' : '-',
+        jpContribution: amount(contribution), jpIncrement: increment === null ? '-' : amount(increment),
+        jpReserve: increment === null ? '-' : amount(contribution - increment),
+        jpPayout: won ? '250.00' : '-',
         jpType: won ? 'mini' : '-', seedMoney: won ? '100.00' : '-',
-        betTime, settleTime: betTime,
+        betTime: formatLocal(base - betAgo * 1000), settleTime: formatLocal(base - settledAgo * 1000),
       });
     });
   }
@@ -275,7 +292,7 @@ export function generatePagcorBetRecords(count: number = 200): PagcorBetRecord[]
   const base = Date.now();
   const monthStart = new Date(new Date(base).getFullYear(), new Date(base).getMonth(), 1).getTime();
   const span = Math.max(base - monthStart, 6 * 3600 * 1000);
-  const records = sparkRecords(base, monthStart).slice(0, count);
+  const records = sparkRecords(base).slice(0, count);
 
   for (let i = 1, remaining = count - records.length; i <= remaining; i++) {
     const uid = uidPool[Math.floor(rnd() * uidPool.length)];
