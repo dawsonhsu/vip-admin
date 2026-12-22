@@ -58,11 +58,12 @@ function downloadCsv(rows: PhoneBonusRow[]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function PhoneListRegBonusReportModal({ open, onClose, rows, onDelete }: {
+export default function PhoneListRegBonusReportModal({ open, onClose, rows, onDelete, batchNo }: {
   open: boolean;
   onClose: () => void;
   rows: PhoneBonusRow[];
   onDelete: (phone: string) => void;
+  batchNo?: string;
 }) {
   const [form] = Form.useForm<ReportFilters>();
   const [filters, setFilters] = useState<ReportFilters>(getDefaultFilters);
@@ -75,11 +76,12 @@ export default function PhoneListRegBonusReportModal({ open, onClose, rows, onDe
       setFilters(defaults);
       setPage(1);
     }
-  }, [open, form]);
+  }, [open, form, batchNo]);
 
   const filteredRows = useMemo(() => {
     const phone = (filters.phone ?? '').trim();
     return rows.filter((row) => {
+      if (batchNo && row.batchNo !== batchNo) return false;
       if (filters.uploadedRange) {
         const [start, end] = filters.uploadedRange;
         // Compare GMT+8 wall-clock values independently of browser timezone.
@@ -88,7 +90,7 @@ export default function PhoneListRegBonusReportModal({ open, onClose, rows, onDe
       if (phone && !row.phone.includes(phone)) return false;
       return filters.status === 'all' || row.status === filters.status;
     });
-  }, [rows, filters]);
+  }, [rows, filters, batchNo]);
 
   const stats = useMemo(() => ({
     members: filteredRows.length,
@@ -128,10 +130,12 @@ export default function PhoneListRegBonusReportModal({ open, onClose, rows, onDe
 
   return (
     <Modal title="指定名单注册礼金 - 报表" open={open} onCancel={onClose} width="94%" style={{ top: 20 }}
+      zIndex={batchNo ? 1200 : undefined}
       closeIcon={<CloseOutlined data-e2e-id={`${E2E}-close-icon`} />}
       styles={{ body: { maxHeight: '78vh', overflowY: 'auto', padding: 16 } }}
       footer={<div style={{ textAlign: 'right' }}><Button data-e2e-id={`${E2E}-footer-close-btn`} onClick={onClose}>关闭</Button></div>}>
       <div data-e2e-id={`${E2E}-modal`}>
+        {batchNo && <div style={{ marginBottom: 16 }}>批次号：{batchNo}</div>}
         <Card style={{ marginBottom: 16 }}>
           <Form form={form} layout="inline" initialValues={getDefaultFilters()} style={{ gap: 10, rowGap: 12, flexWrap: 'wrap' }}
             onFinish={(values: ReportFilters) => { setFilters(values); setPage(1); }}>

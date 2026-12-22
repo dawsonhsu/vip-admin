@@ -1,22 +1,20 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Button, Card, Form, Modal, Space, Table, Tag, Upload, message } from 'antd';
+import React, { useEffect, useRef } from 'react';
+import { Button, Form, Modal, Space, Upload, message } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
-import type { ColumnsType } from 'antd/es/table';
 import type { UploadFile } from 'antd/es/upload';
 import {
-  CSV_HEADERS, FORMAT_ERROR, ROW_LIMIT_ERROR, parsePhoneBonusCsv, processPhoneBonusRows,
+  CSV_HEADERS, FORMAT_ERROR, ROW_LIMIT_ERROR, parsePhoneBonusCsv,
   type PhoneBonusSourceRow,
 } from '@/data/phoneListRegBonusData';
 
 const E2E = 'phone-list-reg-bonus-grant-modal';
-type GrantRejectedEntry = { key: string; identifier: string; reason: string };
-type GrantResult = { successCount: number; rejectedCount: number; rejectedEntries: GrantRejectedEntry[] };
 interface Props {
   open: boolean;
   onClose: () => void;
-  onGrant: (source: PhoneBonusSourceRow[]) => ReturnType<typeof processPhoneBonusRows>;
+  onGrant: (source: PhoneBonusSourceRow[]) => void;
+  onOpenUploadLog: () => void;
 }
 
 const normalizeUploadFileList = (event: { fileList: UploadFile[] } | UploadFile[]) =>
@@ -35,9 +33,8 @@ function downloadTemplate() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: Props) {
+export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant, onOpenUploadLog }: Props) {
   const [form] = Form.useForm<{ grantCsv: UploadFile[] }>();
-  const [grantResult, setGrantResult] = useState<GrantResult | null>(null);
   const readVersion = useRef(0);
 
   useEffect(() => {
@@ -45,15 +42,9 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
     if (open) {
       form.resetFields();
       form.setFieldsValue({ grantCsv: [] });
-      setGrantResult(null);
     }
     return () => { readVersion.current++; };
   }, [open, form]);
-
-  const rejectedColumns: ColumnsType<GrantRejectedEntry> = [
-    { title: '名单值', dataIndex: 'identifier', width: 180 },
-    { title: '拒绝原因', dataIndex: 'reason', render: (value) => <Tag color="warning">{value}</Tag> },
-  ];
 
   const handleGrant = async () => {
     const file = form.getFieldValue('grantCsv')?.[0]?.originFileObj;
@@ -67,13 +58,10 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
       const source = parsePhoneBonusCsv(await file.text());
       // Discard a file read if the selection changed or the modal closed.
       if (version !== readVersion.current) return;
-      const result = onGrant(source);
-      setGrantResult({
-        successCount: result.successful.length,
-        rejectedCount: result.failures.length,
-        rejectedEntries: result.failures.map((row, index) => ({ key: `reject-${index + 1}`, identifier: row.phone, reason: row.reason })),
-      });
-      message.success('上传完成');
+      onGrant(source);
+      readVersion.current++;
+      form.resetFields(['grantCsv']);
+      message.success('已受理，可于「上传记录」查看进度');
     } catch (error) {
       if (version === readVersion.current) message.error(error instanceof Error ? error.message : FORMAT_ERROR);
     }
@@ -81,7 +69,10 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
 
   return (
     <Modal title="指定名单注册礼金 - 上传名单" open={open} onCancel={onClose}
-      footer={<div style={{ textAlign: 'right' }}><Button data-e2e-id={`${E2E}-footer-close-btn`} onClick={onClose}>关闭</Button></div>}
+      footer={<div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <Button data-e2e-id={`${E2E}-upload-log-btn`} onClick={onOpenUploadLog}>上传记录</Button>
+        <Button data-e2e-id={`${E2E}-footer-close-btn`} onClick={onClose}>关闭</Button>
+      </div>}
       width={680} styles={{ body: { maxHeight: '72vh', overflowY: 'auto' } }}>
       <div data-e2e-id={`${E2E}-modal`}>
         <Form form={form} layout="vertical" initialValues={{ grantCsv: [] }}>
@@ -90,7 +81,7 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
               <Space align="start">
                 <Form.Item name="grantCsv" valuePropName="fileList" getValueFromEvent={normalizeUploadFileList} noStyle>
                   <Upload data-e2e-id={`${E2E}-grant-csv-upload`} accept=".csv" maxCount={1} beforeUpload={() => false}
-                    onChange={() => { readVersion.current++; setGrantResult(null); }}>
+                    onChange={() => { readVersion.current++; }}>
                     <Button data-e2e-id={`${E2E}-grant-csv-upload-btn`} icon={<UploadOutlined />}>上传 CSV</Button>
                   </Upload>
                 </Form.Item>
@@ -100,15 +91,6 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
             <div style={{ textAlign: 'center' }}>
               <Button data-e2e-id={`${E2E}-grant-submit-btn`} type="primary" onClick={handleGrant}>上传名单</Button>
             </div>
-            {grantResult && (
-              <Card size="small" data-e2e-id={`${E2E}-grant-result-card`}>
-                <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                  <span>成功上传 {grantResult.successCount} 笔 / 拒绝 {grantResult.rejectedCount} 笔</span>
-                  <Table data-e2e-id={`${E2E}-grant-rejected-table`} columns={rejectedColumns}
-                    dataSource={grantResult.rejectedEntries} rowKey="key" size="small" pagination={false} />
-                </Space>
-              </Card>
-            )}
           </Space>
         </Form>
       </div>

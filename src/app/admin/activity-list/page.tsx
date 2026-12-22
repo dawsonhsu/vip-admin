@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Button,
@@ -57,7 +57,8 @@ import AppLoginRewardReportModal from '@/components/AppLoginRewardReportModal';
 import PhoneListRegBonusConfigModal from '@/components/PhoneListRegBonusConfigModal';
 import PhoneListRegBonusGrantModal from '@/components/PhoneListRegBonusGrantModal';
 import PhoneListRegBonusReportModal from '@/components/PhoneListRegBonusReportModal';
-import { CURRENT_ADMIN, initialPhoneBonusRows, processPhoneBonusRows, type PhoneBonusSourceRow } from '@/data/phoneListRegBonusData';
+import PhoneListRegBonusUploadLogModal from '@/components/PhoneListRegBonusUploadLogModal';
+import { initialPhoneBonusUploadState, phoneBonusTimestamp, phoneBonusUploadReducer, type PhoneBonusSourceRow } from '@/data/phoneListRegBonusData';
 
 // 识别哪些活动是 FreeBet 类型（可拆独立配置 + 报表）
 const FREEBET_ACTIVITY_IDS = new Set<number>([29]);
@@ -108,15 +109,19 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
   const [phoneListRegBonusConfigOpen, setPhoneListRegBonusConfigOpen] = useState(false);
   const [phoneListRegBonusGrantOpen, setPhoneListRegBonusGrantOpen] = useState(false);
   const [phoneListRegBonusReportOpen, setPhoneListRegBonusReportOpen] = useState(false);
-  const [phoneListRegBonusRows, setPhoneListRegBonusRows] = useState(initialPhoneBonusRows);
+  const [phoneListRegBonusUploadLogOpen, setPhoneListRegBonusUploadLogOpen] = useState(false);
+  const [phoneListRegBonusReportBatch, setPhoneListRegBonusReportBatch] = useState<string | undefined>();
+  const [phoneBonusState, dispatchPhoneBonus] = useReducer(phoneBonusUploadReducer, initialPhoneBonusUploadState);
+  const hasPendingPhoneBonusUploads = phoneBonusState.pending.length > 0;
+
+  useEffect(() => {
+    if (!hasPendingPhoneBonusUploads) return;
+    const interval = setInterval(() => dispatchPhoneBonus({ type: 'tick', finishedAt: phoneBonusTimestamp() }), 350);
+    return () => clearInterval(interval);
+  }, [hasPendingPhoneBonusUploads]);
 
   const handlePhoneListRegBonusGrant = (source: PhoneBonusSourceRow[]) => {
-    const result = processPhoneBonusRows(source, phoneListRegBonusRows, {
-      uploadedAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' '),
-      uploadedBy: CURRENT_ADMIN,
-    });
-    setPhoneListRegBonusRows((current) => [...result.successful, ...current]);
-    return result;
+    dispatchPhoneBonus({ type: 'submit', source, submittedAt: phoneBonusTimestamp() });
   };
 
   const handleEditConfig = (record: ActivityRecord) => {
@@ -568,12 +573,26 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
         open={phoneListRegBonusGrantOpen}
         onClose={() => setPhoneListRegBonusGrantOpen(false)}
         onGrant={handlePhoneListRegBonusGrant}
+        onOpenUploadLog={() => setPhoneListRegBonusUploadLogOpen(true)}
+      />
+      <PhoneListRegBonusUploadLogModal
+        open={phoneListRegBonusUploadLogOpen}
+        onClose={() => setPhoneListRegBonusUploadLogOpen(false)}
+        batches={phoneBonusState.batches}
+        onViewAll={(batchNo) => {
+          setPhoneListRegBonusReportBatch(batchNo);
+          setPhoneListRegBonusReportOpen(true);
+        }}
       />
       <PhoneListRegBonusReportModal
         open={phoneListRegBonusReportOpen}
-        onClose={() => setPhoneListRegBonusReportOpen(false)}
-        rows={phoneListRegBonusRows}
-        onDelete={(phone) => setPhoneListRegBonusRows((current) => current.filter((row) => row.phone !== phone || row.status !== '待注册'))}
+        onClose={() => {
+          setPhoneListRegBonusReportOpen(false);
+          setPhoneListRegBonusReportBatch(undefined);
+        }}
+        rows={phoneBonusState.rows}
+        batchNo={phoneListRegBonusReportBatch}
+        onDelete={(phone) => dispatchPhoneBonus({ type: 'delete', phone })}
       />
     </>
   );
