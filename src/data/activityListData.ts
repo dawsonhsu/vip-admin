@@ -36,6 +36,14 @@ export interface VipTaskRecord {
 // 限时活动（有效）
 export const activeActivities: ActivityRecord[] = [
   {
+    key: 36, id: 36, type: '指定名单注册礼金', name: '指定名单注册礼金', status: '进行中',
+    introEN: '-', introTA: '-',
+    startTime: '2026-12-01 00:00:00', endTime: '-',
+    cycle: '-', settleCycle: '即时',
+    report: '-', budgetLimit: '-', currentPaid: '₱ 3,340.00',
+    updatedAt: '2026-12-22 10:00:00', updatedBy: 'darren@filbetph.com',
+  },
+  {
     key: 35, id: 35, type: 'App登录奖励', name: 'App登录奖励', status: '进行中',
     introEN: '-', introTA: '-',
     startTime: '2026-11-03 00:00:00', endTime: '2026-12-31 23:59:59',

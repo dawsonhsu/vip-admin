@@ -54,6 +54,8 @@ import ProviderLeaderboardConfigModal from '@/components/ProviderLeaderboardConf
 import ProviderLeaderboardReportModal from '@/components/ProviderLeaderboardReportModal';
 import AppLoginRewardConfigModal from '@/components/AppLoginRewardConfigModal';
 import AppLoginRewardReportModal from '@/components/AppLoginRewardReportModal';
+import PhoneListRegBonusConfigModal from '@/components/PhoneListRegBonusConfigModal';
+import PhoneListRegBonusListModal from '@/components/PhoneListRegBonusListModal';
 
 // 识别哪些活动是 FreeBet 类型（可拆独立配置 + 报表）
 const FREEBET_ACTIVITY_IDS = new Set<number>([29]);
@@ -67,6 +69,7 @@ const CASHBACK_ID = 32;
 const LOSS_REBATE_ID = 33;
 const PROVIDER_LEADERBOARD_ID = 34;
 const APP_LOGIN_REWARD_ID = 35;
+const PHONE_LIST_REG_BONUS_ID = 36;
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -100,8 +103,14 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
   const [providerLeaderboardReportOpen, setProviderLeaderboardReportOpen] = useState(false);
   const [appLoginRewardConfigOpen, setAppLoginRewardConfigOpen] = useState(false);
   const [appLoginRewardReportOpen, setAppLoginRewardReportOpen] = useState(false);
+  const [phoneListRegBonusConfigOpen, setPhoneListRegBonusConfigOpen] = useState(false);
+  const [phoneListRegBonusListOpen, setPhoneListRegBonusListOpen] = useState(false);
 
   const handleEditConfig = (record: ActivityRecord) => {
+    if (record.id === PHONE_LIST_REG_BONUS_ID) {
+      setPhoneListRegBonusConfigOpen(true);
+      return;
+    }
     if (record.id === APP_LOGIN_REWARD_ID) {
       setAppLoginRewardConfigOpen(true);
       return;
@@ -329,8 +338,19 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
             icon={<EditOutlined />}
             onClick={() => handleEditConfig(record)}
           >
-            编辑配置
+            {record.id === PHONE_LIST_REG_BONUS_ID ? '编辑' : '编辑配置'}
           </Button>
+          {record.id === PHONE_LIST_REG_BONUS_ID && (
+            <Button
+              data-e2e-id={`activity-list-table-manage-list-btn-${record.id}`}
+              type="link"
+              size="small"
+              icon={<SettingOutlined />}
+              onClick={() => setPhoneListRegBonusListOpen(true)}
+            >
+              名单管理
+            </Button>
+          )}
           {(FREEBET_ACTIVITY_IDS.has(record.id) ||
             record.id === NEW_MEMBER_TRI_DEPOSIT_ID ||
             record.id === RECALL_MYSTERY_BOX_ID ||
@@ -521,6 +541,14 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
       <AppLoginRewardReportModal
         open={appLoginRewardReportOpen}
         onClose={() => setAppLoginRewardReportOpen(false)}
+      />
+      <PhoneListRegBonusConfigModal
+        open={phoneListRegBonusConfigOpen}
+        onClose={() => setPhoneListRegBonusConfigOpen(false)}
+      />
+      <PhoneListRegBonusListModal
+        open={phoneListRegBonusListOpen}
+        onClose={() => setPhoneListRegBonusListOpen(false)}
       />
     </>
   );
