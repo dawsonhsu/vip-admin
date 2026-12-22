@@ -22,6 +22,8 @@ interface BaseConfigStepProps {
   activityName: string;
   activityTypeDefault?: string;
   hideFields?: string[];
+  /** Allow an empty restriction to count turnover from all venues. */
+  allowAllWagerVenues?: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function BaseConfigStep({
   activityName,
   activityTypeDefault = 'extra',
   hideFields = [],
+  allowAllWagerVenues = false,
 }: BaseConfigStepProps) {
   const hide = (field: string) => hideFields.includes(field);
 
@@ -122,13 +125,13 @@ export function BaseConfigStep({
 
       {!hide('wagerVenueRestriction') && (
         <Form.Item
-          label="流水場館/遊戲限制"
+          label={allowAllWagerVenues ? '流水场馆限制' : '流水場館/遊戲限制'}
           name="wagerVenueRestriction"
-          rules={[{ required: true, message: '請選擇流水場館/遊戲限制' }]}
-          tooltip="流水消耗僅限於選定的遊戲類型與廠商"
+          rules={allowAllWagerVenues ? [] : [{ required: true, message: '請選擇流水場館/遊戲限制' }]}
+          tooltip={allowAllWagerVenues ? '留空表示全部场馆流水都计入' : '流水消耗僅限於選定的遊戲類型與廠商'}
         >
           <GameRestrictionCascader
-            placeholder="選擇遊戲類型 → 廠商"
+            placeholder={allowAllWagerVenues ? '选择游戏类型 / 厂商' : '選擇遊戲類型 → 廠商'}
             data-e2e-id={`${e2ePrefix}-form-wager-venue-restriction-cascader`}
           />
         </Form.Item>

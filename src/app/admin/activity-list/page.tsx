@@ -55,7 +55,9 @@ import ProviderLeaderboardReportModal from '@/components/ProviderLeaderboardRepo
 import AppLoginRewardConfigModal from '@/components/AppLoginRewardConfigModal';
 import AppLoginRewardReportModal from '@/components/AppLoginRewardReportModal';
 import PhoneListRegBonusConfigModal from '@/components/PhoneListRegBonusConfigModal';
-import PhoneListRegBonusListModal from '@/components/PhoneListRegBonusListModal';
+import PhoneListRegBonusGrantModal from '@/components/PhoneListRegBonusGrantModal';
+import PhoneListRegBonusReportModal from '@/components/PhoneListRegBonusReportModal';
+import { CURRENT_ADMIN, initialPhoneBonusRows, processPhoneBonusRows, type PhoneBonusSourceRow } from '@/data/phoneListRegBonusData';
 
 // 识别哪些活动是 FreeBet 类型（可拆独立配置 + 报表）
 const FREEBET_ACTIVITY_IDS = new Set<number>([29]);
@@ -104,7 +106,18 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
   const [appLoginRewardConfigOpen, setAppLoginRewardConfigOpen] = useState(false);
   const [appLoginRewardReportOpen, setAppLoginRewardReportOpen] = useState(false);
   const [phoneListRegBonusConfigOpen, setPhoneListRegBonusConfigOpen] = useState(false);
-  const [phoneListRegBonusListOpen, setPhoneListRegBonusListOpen] = useState(false);
+  const [phoneListRegBonusGrantOpen, setPhoneListRegBonusGrantOpen] = useState(false);
+  const [phoneListRegBonusReportOpen, setPhoneListRegBonusReportOpen] = useState(false);
+  const [phoneListRegBonusRows, setPhoneListRegBonusRows] = useState(initialPhoneBonusRows);
+
+  const handlePhoneListRegBonusGrant = (source: PhoneBonusSourceRow[]) => {
+    const result = processPhoneBonusRows(source, phoneListRegBonusRows, {
+      uploadedAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' '),
+      uploadedBy: CURRENT_ADMIN,
+    });
+    setPhoneListRegBonusRows((current) => [...result.successful, ...current]);
+    return result;
+  };
 
   const handleEditConfig = (record: ActivityRecord) => {
     if (record.id === PHONE_LIST_REG_BONUS_ID) {
@@ -159,6 +172,10 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
   };
 
   const handleViewReport = (record: ActivityRecord) => {
+    if (record.id === PHONE_LIST_REG_BONUS_ID) {
+      setPhoneListRegBonusReportOpen(true);
+      return;
+    }
     if (record.id === APP_LOGIN_REWARD_ID) {
       setAppLoginRewardReportOpen(true);
       return;
@@ -338,25 +355,15 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
             icon={<EditOutlined />}
             onClick={() => handleEditConfig(record)}
           >
-            {record.id === PHONE_LIST_REG_BONUS_ID ? '编辑' : '编辑配置'}
+            编辑配置
           </Button>
-          {record.id === PHONE_LIST_REG_BONUS_ID && (
-            <Button
-              data-e2e-id={`activity-list-table-manage-list-btn-${record.id}`}
-              type="link"
-              size="small"
-              icon={<SettingOutlined />}
-              onClick={() => setPhoneListRegBonusListOpen(true)}
-            >
-              名单管理
-            </Button>
-          )}
           {(FREEBET_ACTIVITY_IDS.has(record.id) ||
             record.id === NEW_MEMBER_TRI_DEPOSIT_ID ||
             record.id === RECALL_MYSTERY_BOX_ID ||
             record.id === CASHBACK_ID ||
             record.id === LOSS_REBATE_ID ||
             record.id === APP_LOGIN_REWARD_ID ||
+            record.id === PHONE_LIST_REG_BONUS_ID ||
             record.id === PROVIDER_LEADERBOARD_ID) && (
             <Button
               data-e2e-id={`activity-list-table-view-report-btn-${record.id}`}
@@ -375,6 +382,17 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
               size="small"
               icon={<SendOutlined />}
               onClick={() => setRecallMysteryBoxGrantOpen(true)}
+            >
+              派發
+            </Button>
+          )}
+          {record.id === PHONE_LIST_REG_BONUS_ID && (
+            <Button
+              data-e2e-id={`activity-list-table-grant-btn-${record.id}`}
+              type="link"
+              size="small"
+              icon={<SendOutlined />}
+              onClick={() => setPhoneListRegBonusGrantOpen(true)}
             >
               派發
             </Button>
@@ -546,9 +564,16 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
         open={phoneListRegBonusConfigOpen}
         onClose={() => setPhoneListRegBonusConfigOpen(false)}
       />
-      <PhoneListRegBonusListModal
-        open={phoneListRegBonusListOpen}
-        onClose={() => setPhoneListRegBonusListOpen(false)}
+      <PhoneListRegBonusGrantModal
+        open={phoneListRegBonusGrantOpen}
+        onClose={() => setPhoneListRegBonusGrantOpen(false)}
+        onGrant={handlePhoneListRegBonusGrant}
+      />
+      <PhoneListRegBonusReportModal
+        open={phoneListRegBonusReportOpen}
+        onClose={() => setPhoneListRegBonusReportOpen(false)}
+        rows={phoneListRegBonusRows}
+        onDelete={(phone) => setPhoneListRegBonusRows((current) => current.filter((row) => row.phone !== phone || row.status !== '待注册'))}
       />
     </>
   );
