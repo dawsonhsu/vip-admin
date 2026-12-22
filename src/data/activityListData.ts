@@ -40,7 +40,7 @@ export const activeActivities: ActivityRecord[] = [
     introEN: '-', introTA: '-',
     startTime: '2026-12-01 00:00:00', endTime: '-',
     cycle: '-', settleCycle: '即时',
-    report: '-', budgetLimit: '-', currentPaid: '₱ 3,340.00',
+    report: '查看报表', budgetLimit: '-', currentPaid: '₱ 3,340.00',
     updatedAt: '2026-12-22 10:00:00', updatedBy: 'darren@filbetph.com',
   },
   {

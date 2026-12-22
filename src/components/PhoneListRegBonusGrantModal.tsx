@@ -73,14 +73,14 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
         rejectedCount: result.failures.length,
         rejectedEntries: result.failures.map((row, index) => ({ key: `reject-${index + 1}`, identifier: row.phone, reason: row.reason })),
       });
-      message.success('派发完成');
+      message.success('上传完成');
     } catch (error) {
       if (version === readVersion.current) message.error(error instanceof Error ? error.message : FORMAT_ERROR);
     }
   };
 
   return (
-    <Modal title="指定名单注册礼金 - 名单派发" open={open} onCancel={onClose}
+    <Modal title="指定名单注册礼金 - 上传名单" open={open} onCancel={onClose}
       footer={<div style={{ textAlign: 'right' }}><Button data-e2e-id={`${E2E}-footer-close-btn`} onClick={onClose}>关闭</Button></div>}
       width={680} styles={{ body: { maxHeight: '72vh', overflowY: 'auto' } }}>
       <div data-e2e-id={`${E2E}-modal`}>
@@ -98,12 +98,12 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant }: 
               </Space>
             </Form.Item>
             <div style={{ textAlign: 'center' }}>
-              <Button data-e2e-id={`${E2E}-grant-submit-btn`} type="primary" onClick={handleGrant}>派发</Button>
+              <Button data-e2e-id={`${E2E}-grant-submit-btn`} type="primary" onClick={handleGrant}>上传名单</Button>
             </div>
             {grantResult && (
               <Card size="small" data-e2e-id={`${E2E}-grant-result-card`}>
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                  <span>成功派发 {grantResult.successCount} 笔 / 拒绝 {grantResult.rejectedCount} 笔</span>
+                  <span>成功上传 {grantResult.successCount} 笔 / 拒绝 {grantResult.rejectedCount} 笔</span>
                   <Table data-e2e-id={`${E2E}-grant-rejected-table`} columns={rejectedColumns}
                     dataSource={grantResult.rejectedEntries} rowKey="key" size="small" pagination={false} />
                 </Space>

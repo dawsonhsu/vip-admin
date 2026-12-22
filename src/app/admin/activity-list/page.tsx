@@ -394,7 +394,7 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
               icon={<SendOutlined />}
               onClick={() => setPhoneListRegBonusGrantOpen(true)}
             >
-              派發
+              上传名单
             </Button>
           )}
         </Space>
