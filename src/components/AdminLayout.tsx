@@ -140,6 +140,8 @@ const menuItems: MenuItem[] = [
     icon: <ToolOutlined />,
     label: <span data-e2e-id="layout-menu-system">系統</span>,
     children: [
+      { key: '/admin/roles', icon: <SafetyCertificateOutlined />, label: <span data-e2e-id="layout-menu-roles">角色配置</span> },
+      { key: '/admin/staff', icon: <TeamOutlined />, label: <span data-e2e-id="layout-menu-staff">員工配置</span> },
       { key: '/admin/bet-monitor', icon: <MonitorOutlined />, label: <span data-e2e-id="layout-menu-bet-monitor">注單監控</span> },
       { key: '/admin/sms-otp', icon: <MobileOutlined />, label: <span data-e2e-id="layout-menu-sms-otp">短信驗證碼</span> },
       { key: '/admin/domain-whitelist', icon: <SafetyCertificateOutlined />, label: <span data-e2e-id="layout-menu-domain-whitelist">白名單控制</span> },
@@ -177,6 +179,8 @@ const breadcrumbMap: Record<string, string> = {
   '/admin/member-stats': '會員日統計',
   '/admin/member-game-stats': '會員遊戲日統計',
   '/admin/cashback-report': '投注返利報表',
+  '/admin/roles': '角色配置',
+  '/admin/staff': '員工配置',
   '/admin/bet-monitor': '注單監控',
   '/admin/sms-otp': '短信驗證碼',
   '/admin/domain-whitelist': '白名單控制',
@@ -209,6 +213,8 @@ const parentBreadcrumbMap: Record<string, string> = {
   '/admin/member-stats': '報表管理',
   '/admin/member-game-stats': '報表管理',
   '/admin/cashback-report': '報表管理',
+  '/admin/roles': '系統',
+  '/admin/staff': '系統',
   '/admin/bet-monitor': '系統',
   '/admin/sms-otp': '系統',
   '/admin/domain-whitelist': '系統',
@@ -298,7 +304,7 @@ export default function AdminLayout({ children, isDark, onThemeChange }: AdminLa
           theme={isDark ? 'dark' : 'light'}
           mode="inline"
           selectedKeys={[pathname]}
-          defaultOpenKeys={['member-mgmt', 'kyc', ...(pathname === '/admin/agency-report' ? ['agent'] : [])]}
+          defaultOpenKeys={parentBreadcrumbMap[pathname] === '系統' ? ['system'] : ['member-mgmt', 'kyc', ...(pathname === '/admin/agency-report' ? ['agent'] : [])]}
           items={menuItems}
           onClick={onClick}
           style={{ background: 'transparent', borderRight: 0 }}
