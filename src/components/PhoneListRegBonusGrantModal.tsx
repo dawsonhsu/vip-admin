@@ -77,7 +77,7 @@ export default function PhoneListRegBonusGrantModal({ open, onClose, onGrant, on
       <div data-e2e-id={`${E2E}-modal`}>
         <Form form={form} layout="vertical" initialValues={{ grantCsv: [] }}>
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Form.Item label="CSV 上传" extra={`固定三列：手机号、派发金额、流水倍数；${ROW_LIMIT_ERROR}`}>
+            <Form.Item label="CSV 上传" extra={`固定三列：手机号、派发金额、流水倍数；手机号为 9 开头的 10 位数字，不含开头 0 或 63；${ROW_LIMIT_ERROR}`}>
               <Space align="start">
                 <Form.Item name="grantCsv" valuePropName="fileList" getValueFromEvent={normalizeUploadFileList} noStyle>
                   <Upload data-e2e-id={`${E2E}-grant-csv-upload`} accept=".csv" maxCount={1} beforeUpload={() => false}
