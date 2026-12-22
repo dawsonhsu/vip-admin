@@ -344,7 +344,7 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
     {
       title: '操作',
       key: 'actions',
-      width: 240,
+      width: 340,
       fixed: 'right',
       render: (_, record) => (
         <Space size={0} split={<span style={{ color: '#d9d9d9' }}>|</span>}>
@@ -480,7 +480,7 @@ function ActivityTable({ data }: { data: ActivityRecord[] }) {
         rowKey="key"
         onRow={(record) => ({ 'data-e2e-id': `activity-list-table-row-${record.id}` } as React.HTMLAttributes<HTMLTableRowElement>)}
         size="small"
-        scroll={{ x: 2300 }}
+        scroll={{ x: 2580 }}
         pagination={{
           pageSize: 20,
           showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条/总共 ${total} 条`,
