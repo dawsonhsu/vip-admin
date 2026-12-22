@@ -1,38 +1,58 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import dayjs from 'dayjs';
-import { Alert, Button, Card, Checkbox, Divider, Drawer, Dropdown, Empty, Form, Input,
-  List, Modal, Popover, Select, Space, Table, Tooltip, Tree, Typography, message } from 'antd';
-import type { TableColumnsType, TreeDataNode } from 'antd';
-import { ColumnHeightOutlined, HistoryOutlined, ReloadOutlined, SettingOutlined,
-  ApartmentOutlined, SearchOutlined, SwapOutlined } from '@ant-design/icons';
-import { allRights, allowed, ancestors, applyChange, below, childrenOf, denied, findRole,
-  initial, occupied, relationship, rights, roleOf, staffOf } from '@/data/branchAdmin';
-import type { Change, Directory, Person, Right, Role } from '@/data/branchAdmin';
+import { Alert, Button, ConfigProvider, Divider, Drawer, Dropdown, Empty, List, Modal, Select,
+  Space, Tag, Tree, Typography, message } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import type { TreeDataNode } from 'antd';
+import { DownOutlined, PlusOutlined, SwapOutlined } from '@ant-design/icons';
+import { ProTable } from '@ant-design/pro-components';
+import type { ProColumns } from '@ant-design/pro-components';
+import { AccessModal, RecordModal } from './SystemForms';
+import { roleColumns, staffColumns, searchBy } from '@/data/systemDisplay';
+import { allowed, applyChange, below, childrenOf, denied, findRole, initial,
+  occupied, relationship, staffOf } from '@/data/branchAdmin';
+import type { Change, Directory, Person, Role } from '@/data/branchAdmin';
 
-const storageKey = 'vip-admin:branch-demo:v1';
-const actorKey = 'vip-admin:branch-operator';
+const staffSearch = { labelWrap: true, labelWidth: 130 };
+const storageKey = 'vip-admin:branch-demo:v2';
+const actorKey = storageKey + ':view';
 type Row = Role | Person;
 const read = (): Directory => JSON.parse(localStorage.getItem(storageKey) || 'null') ?? initial;
-const names = { edit: '編輯', grant: '配置角色權限', delete: '刪除' };
-const { Title, Text } = Typography;
 const timed = () => dayjs(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000).format('YYYY-MM-DD HH:mm:ss');
+const { Text, Title } = Typography;
+
+function present(x: Row, data: Directory) {
+  const created = x.created ?? '2026-12-18 09:00:00';
+  const updated = x.updated ?? created;
+  const status = x.disabled ? 2 : 1;
+  const editor = x.editor || '运营总监';
+  const common = { id: x.id, item: x };
+  return 'role' in x ? {
+    ...common, username: x.id, nickname: x.name, email: x.email || x.id + '@example.com',
+    status, security_requirements: x.unbound ? '弱' : '强', group_id: x.role,
+    created_at: created, create_name: x.creator || '运营总监', updated_at: updated, operator_name: editor,
+  } : {
+    ...common, name: x.name, state: status, pname: findRole(data, x.parent)?.name ?? '—',
+    total: staffOf(data, x.id).length, create_at: created, update_at: updated, update_name: editor,
+  };
+}
+type RecordRow = ReturnType<typeof present>;
+type Query = { keyword?: string; status?: number; group_id?: string };
 
 export default function BranchAdmin({ view }: { view: 'roles' | 'staff' }) {
   const isRole = view === 'roles';
-  const noun = isRole ? '角色' : '員工';
+  const noun = isRole ? '角色' : '员工';
   const [data, setData] = useState(initial);
   const [who, setWho] = useState('demo_chen');
   const [change, setChange] = useState<Change>();
   const [panel, setPanel] = useState<'tree' | 'history'>();
   const [resetting, setResetting] = useState(false);
-  const [form] = Form.useForm();
-  const [filter, setFilter] = useState<{ name?: string; group?: string }>({});
-  const [hidden, setHidden] = useState<string[]>([]);
-  const [size, setSize] = useState<'small' | 'middle' | 'large'>('middle');
+  const [field, setField] = useState<(typeof searchBy)[number]>(searchBy[0]);
+  const [query, setQuery] = useState<Query>({});
   const [msg, context] = message.useMessage();
+
   useEffect(() => {
     const sync = () => setData(read());
     sync();
@@ -42,27 +62,27 @@ export default function BranchAdmin({ view }: { view: 'roles' | 'staff' }) {
   }, []);
   const roles = data.roles.filter(r => !r.removed);
   const people = data.staff.filter(p => !p.removed);
-  const actor = people.find(p => p.id === who);
+  const actor = people.find(p => p.id === who && !p.disabled);
   const name = (id: string) => findRole(data, id)?.name || '—';
+  const held = actor ? allowed(data, actor.role) : [];
   const switchTo = (id: string) => {
     sessionStorage.setItem(actorKey, id);
     setWho(id);
     setChange(undefined);
-    form.resetFields();
-    setFilter({});
+    setQuery({});
+    setField(searchBy[0]);
   };
-  const save = () => {
-    if (!change) return;
+  const save = (draft: Change) => {
     try {
       const latest = read();
       setData(latest);
-      const next = applyChange(latest, who, change, timed());
+      const next = applyChange(latest, who, draft, timed());
       localStorage.setItem(storageKey, JSON.stringify(next));
       setData(next);
       setChange(undefined);
-      msg.success(change.type === 'delete' ? '已刪除' + noun : '已儲存');
+      msg.success(draft.type === 'delete' ? '已删除' + noun : '操作成功');
     } catch (e) {
-      msg.error(e instanceof Error ? e.message : '操作失敗，請重新整理');
+      msg.error(e instanceof Error ? e.message : '操作失败，请刷新');
     }
   };
   const tree = (id: string): TreeDataNode[] => childrenOf(data, id).map(r => ({
@@ -70,134 +90,110 @@ export default function BranchAdmin({ view }: { view: 'roles' | 'staff' }) {
     children: [...tree(r.id), ...staffOf(data, r.id).map(p => ({ key: p.id, title: p.name + ' · ' + p.id }))],
   }));
   const row = change?.row;
-  const removing = change?.type === 'delete';
-  const blocked = removing && row && 'parent' in row ? occupied(data, row.id) : '';
-  const options = (items: Role[]) => items.map(r => ({ label: r.name, value: r.id }));
+  const blocked = change?.type === 'delete' && row && 'parent' in row ? occupied(data, row.id) : '';
   const actions = (item: Row) => {
     if (!actor) return null;
-    const editBlock = denied(data, actor, item);
-    const canRemove = !denied(data, actor, item, true);
-    if (editBlock && !canRemove) return <Text type="secondary">{below(data, actor, roleOf(item)) ? '僅可查看' : '—'}</Text>;
-    const open = (type: Change['type']) => setChange({ type, row: item });
-    return <Space size={14}>
-      {!editBlock && <Button type="link" style={{ padding: 0 }} onClick={() => open('edit')}>編輯</Button>}
-      {!editBlock && isRole && <Button type="link" style={{ padding: 0 }} onClick={() => open('grant')}>權限</Button>}
-      {canRemove && <Button danger type="link" style={{ padding: 0 }} onClick={() => open('delete')}>刪除</Button>}
-    </Space>;
+    const edit = !denied(data, actor, item);
+    const remove = !denied(data, actor, item, true);
+    const unbind = 'role' in item && below(data, actor, item.role) && held.includes('unbind');
+    if (!edit && !remove && !unbind) return null;
+    const button = (label: string, type: Change['type'], danger = false, disabled = false) =>
+      <Button type="link" danger={danger} disabled={disabled} onClick={() => setChange({ type, row: item })}>{label}</Button>;
+    return <div>
+      {edit && button('编辑', 'edit')}
+      {edit && isRole && button('权限', 'grant')}
+      {edit && !isRole && button(item.disabled ? '恢复' : '禁用', 'toggle', !item.disabled)}
+      {edit && !isRole && button('重置密码', 'reset')}
+      {unbind && button('重置谷歌验证码', 'unbind', false, !!item.unbound)}
+      {remove && button('删除', 'delete', true)}
+    </div>;
   };
-  const columns: TableColumnsType<Row> = [
-    { title: '序號', key: 'id', width: 68, align: 'center', render: (_, __, i) => i + 1 },
-    ...(!isRole ? [{ title: '用戶名', key: 'username', dataIndex: 'id' }] : []),
-    { title: isRole ? '角色名稱' : '歸屬人', key: 'name', dataIndex: 'name' },
-    { title: isRole ? '父節點' : '角色名稱', key: 'group',
-      render: (_, x) => name('parent' in x ? x.parent : x.role) },
-    { title: '與我的關係', key: 'relation', render: (_, x) => {
-      const relation = actor && relationship(data, actor, x);
-      return <Tooltip title={ancestors(data, roleOf(x)).reverse().map(r => r.name).concat(name(roleOf(x))).join(' → ')}>
-        <Text type={relation === '跨層下級' ? 'success' : undefined}>{relation}</Text></Tooltip>;
-    } },
-    { title: isRole ? '組下人數' : '登入狀態', key: 'count', align: 'center',
-      render: (_, x) => 'online' in x ? (x.online ? '已登入' : '未登入') : staffOf(data, x.id).length },
-    { title: '操作', key: 'actions', width: isRole ? 190 : 145, fixed: 'right', render: (_, x) => actions(x) },
+
+  const cols: ProColumns<RecordRow>[] = (isRole ? roleColumns : staffColumns).map(c => {
+    const column: ProColumns<RecordRow> = { ...c, align: 'center', hideInSearch: true };
+    switch (c.dataIndex) {
+      case 'option':
+        column.render = (_, r) => actions(r.item);
+        break;
+      case 'state': case 'status':
+        column.render = (_, r) => r.item.disabled ? <Tag color="red">禁用</Tag> : <Tag color="green">启用</Tag>;
+        break;
+      case 'group_id':
+        column.render = (_, r) => 'role' in r.item && <Tag>{name(r.item.role)}</Tag>;
+        break;
+      case 'security_status':
+        column.render = (_, r) => 'role' in r.item && <div>谷歌验证码：
+          <span style={{ color: r.item.unbound ? 'red' : 'green' }}>{r.item.unbound ? '未绑定' : '已绑定'}</span>
+          <br/>上次修改密码时间：{r.item.passwordTime || r.item.created || '2026-12-18 09:00:00'}</div>;
+        break;
+    }
+    return column;
+  });
+  const search: ProColumns<RecordRow>[] = [
+    { dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: '请输入' + field.title },
+      title: () => <Dropdown trigger={['click']} menu={{
+        items: searchBy.map(c => ({ label: c.title, key: c.dataIndex })), selectedKeys: [field.dataIndex],
+        onClick: e => setField(searchBy.find(c => c.dataIndex === e.key) || searchBy[0]),
+      }}><Typography.Link>{field.title} <DownOutlined /></Typography.Link></Dropdown> },
+    { dataIndex: 'status', title: '状态', hideInTable: true, valueType: 'select',
+      fieldProps: { options: [{ label: '启用', value: 1 }, { label: '禁用', value: 2 }] } },
+    { dataIndex: 'group_id', title: '角色', hideInTable: true, valueType: 'select',
+      fieldProps: { options: roles.map(r => ({ label: r.name, value: r.id })) } },
   ];
-  const optionalColumns = columns.filter(c => !['name', 'actions'].includes(String(c.key)));
-  const rows: Row[] = isRole ? roles : people;
-  const matches = rows.filter(r => (!filter.name || (r.name + ' ' + r.id).includes(filter.name.trim())) &&
-    (!filter.group || ('role' in r ? r.role : r.parent) === filter.group));
-  const activeRights = actor ? allowed(data, actor.role) : [];
-  const held = (key: Right) => activeRights.includes(key);
-  return <div>
+  const records = (isRole ? roles : people).map(r => present(r, data)).filter(r =>
+    !('username' in r) || ((!query.group_id || r.group_id === query.group_id) &&
+    (!query.status || r.status === query.status) &&
+    (!query.keyword || r[field.dataIndex]?.toLowerCase().includes(query.keyword.trim().toLowerCase()))));
+  const demo = <Select key="demo" aria-label="示范视角" style={{ width: 230 }} value={actor?.id}
+    prefix={<SwapOutlined />} placeholder="请选择示范视角" onChange={switchTo}
+    options={people.filter(p => !p.disabled).map(p => ({ value: p.id, label: '示例 · ' + name(p.role) + ' / ' + p.name }))} />;
+  const tools = <Dropdown key="tools" menu={{ items: [
+    { key: 'tree', label: '角色阶层', onClick: () => setPanel('tree') },
+    { key: 'history', label: '操作记录', onClick: () => setPanel('history') },
+    { key: 'restore', label: '还原示例数据', onClick: () => setResetting(true) },
+  ] }}><Button>演示 <DownOutlined /></Button></Dropdown>;
+  const create = () => {
+    if (!actor) return;
+    setChange({ type: 'add', row: isRole
+      ? { id: 'role-' + Date.now(), name: '', parent: actor.role, rights: [] }
+      : { id: '', name: '', role: '', online: false } });
+  };
+  return <ConfigProvider locale={zhCN}>
     {context}
-    <Title level={3} style={{ margin: '0 0 4px' }}>{noun}配置</Title>
-    <Text type="secondary">系統 / {noun}配置</Text>
-    <Card size="small" style={{ margin: '16px 0' }}>
-      <Space wrap size={14}>
-        <Text strong><SwapOutlined /> 示範視角</Text>
-        <Select aria-label="示範視角" value={actor?.id} placeholder="請切換帳號" style={{ width: 216 }}
-          options={people.map(p => ({ value: p.id, label: name(p.role) + ' · ' + p.name }))} onChange={switchTo} />
-        <Text type="secondary">{actor ? (held(isRole ? 'role' : 'staff') ? '可編輯' : '不可編輯') + '　／　' +
-          (held(isRole ? 'removeRole' : 'removeStaff') ? '可刪除' : '不可刪除') : '帳號已刪除，登入已失效'}</Text>
-        <Link href={isRole ? '/admin/staff' : '/admin/roles'}>前往{isRole ? '員工' : '角色'}配置 →</Link>
-        <Button type="link" onClick={() => setResetting(true)}>還原示範資料</Button>
-      </Space>
-    </Card>
-    {actor && <>
-    <Card style={{ marginBottom: 16 }}>
-      <Form layout="inline" form={form} onFinish={setFilter} style={{ rowGap: 12 }}>
-        <Form.Item name="name" label={isRole ? '角色名稱' : '員工'}><Input allowClear placeholder={isRole ? '請輸入角色名稱' : '用戶名或歸屬人'} /></Form.Item>
-        <Form.Item name="group" label={isRole ? '父節點' : '角色名稱'}><Select allowClear placeholder="全部" options={options(roles)} style={{ width: 158 }}/></Form.Item>
-        <Space><Button type="primary" icon={<SearchOutlined />} htmlType="submit">查詢</Button>
-          <Button onClick={() => { form.resetFields(); setFilter({}); }}>重置</Button></Space>
-      </Form>
-    </Card>
-    <Card>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
-        <Space><Button icon={<ApartmentOutlined />} onClick={() => setPanel('tree')}>角色階層</Button>
-          <Button icon={<HistoryOutlined />} onClick={() => setPanel('history')}>操作紀錄</Button></Space>
-        <Space>
-          <Tooltip title="刷新"><Button aria-label="刷新" icon={<ReloadOutlined />} onClick={() => setData(read())}/></Tooltip>
-          <Dropdown menu={{ selectedKeys: [size], items: (['large','middle','small'] as const).map((key, i) => ({
-            key, label: ['寬鬆','標準','緊湊'][i], onClick: () => setSize(key) })) }}>
-            <Tooltip title="列高"><Button aria-label="列高" icon={<ColumnHeightOutlined />}/></Tooltip>
-          </Dropdown>
-          <Popover trigger="click" title="欄位設定" content={<Space direction="vertical">{optionalColumns.map(c => {
-            const id = String(c.key);
-            return <Checkbox key={id} checked={!hidden.includes(id)} onChange={e => setHidden(e.target.checked ? hidden.filter(x => x !== id) : [...hidden, id])}>{String(c.title)}</Checkbox>;
-          })}</Space>}><Tooltip title="欄位設定"><Button aria-label="欄位設定" icon={<SettingOutlined />}/></Tooltip></Popover>
-        </Space>
-      </div>
-      <Table<Row> bordered rowKey="id" size={size} scroll={{ x: 840 }} columns={columns.filter(c => !hidden.includes(String(c.key)))}
-        dataSource={matches} pagination={false} />
-    </Card>
-    </>}
-    <Modal title="還原示範資料" open={resetting} onCancel={() => setResetting(false)} okText="還原" onOk={() => {
+    {!actor || !held.includes(isRole ? 'listRole' : 'listStaff') ? <Alert type="warning"
+      message={actor ? '没有列表权限' : '账号已删除或禁用，登录已失效'} action={<Space>{demo}{tools}</Space>}/> :
+      <ProTable<RecordRow, Query> key={who} rowKey="id" columns={isRole ? cols : [...search, ...cols]}
+        dataSource={records} rowSelection={false} bordered
+        onSubmit={q => setQuery(q)} onReset={() => { setField(searchBy[0]); setQuery({}); }}
+        search={isRole ? false : staffSearch}
+        scroll={{ x: 'max-content', y: isRole ? 'calc(100dvh - 290px)' : 'calc(100vh - 315px)' }}
+        pagination={{ showQuickJumper: true, showSizeChanger: true }}
+        options={{ reload: () => { setData(read()); } }}
+        toolBarRender={() => [demo, tools, held.includes(isRole ? 'addRole' : 'addStaff') &&
+          <Button key="add" type="primary" onClick={create} icon={isRole ? undefined : <PlusOutlined />}>
+            {isRole ? '新增' : '新增员工'}
+          </Button>]} />}
+    <Modal title="还原示例数据" open={resetting} onCancel={() => setResetting(false)} okText="还原" onOk={() => {
       localStorage.removeItem(storageKey); setData(initial); switchTo('demo_chen'); setResetting(false);
-    }}>角色、員工及操作紀錄將恢復為初始範例，僅影響此瀏覽器。</Modal>
-    <Drawer width={460} open={!!panel && !!actor} onClose={() => setPanel(undefined)} title={panel === 'tree' ? '角色階層' : '操作紀錄'} destroyOnClose>
-      {panel === 'tree' ? <><Text type="secondary">僅能依所持權限管理自己支線內的下級。</Text><Divider />
+    }}>角色、员工及操作记录将恢复为初始示例，仅影响此浏览器。</Modal>
+    <Drawer width={460} open={!!panel && !!actor} onClose={() => setPanel(undefined)} title={panel === 'tree' ? '角色阶层' : '操作记录'} destroyOnClose>
+      {panel === 'tree' ? <><Text type="secondary">仅能依所持权限管理自己支线内的下级。</Text><Divider />
         <Tree showLine selectable={false} defaultExpandAll treeData={tree('')} /></> :
-        data.log.length ? <List dataSource={data.log} renderItem={entry => <List.Item>{entry}</List.Item>} /> : <Empty description="尚無操作紀錄" />}
+        data.log.length ? <List dataSource={data.log} renderItem={entry => <List.Item>{entry}</List.Item>} /> : <Empty description="尚无操作记录" />}
     </Drawer>
-    <Modal open={!!change && !!actor} destroyOnClose width={520}
-      title={blocked ? '無法刪除角色' : change && names[change.type] + (change.type === 'grant' ? '' : noun)}
-      onCancel={() => setChange(undefined)} onOk={save} okText={removing ? '確認刪除' : '儲存'} cancelText="取消"
-      okButtonProps={{ danger: removing, disabled: !row?.name.trim() }}
-      footer={blocked ? <Button onClick={() => setChange(undefined)}>關閉</Button> : undefined}>
-      {actor && row && change && (removing ?
+    {actor && row && change && (change.type === 'delete' ?
+      <Modal open title={blocked ? '无法删除角色' : '删除' + noun} onCancel={() => setChange(undefined)}
+        onOk={() => save(change)} okText="确认删除" okButtonProps={{ danger: true }}
+        footer={blocked ? <Button onClick={() => setChange(undefined)}>关闭</Button> : undefined}>
         <div style={{ margin: '22px 0' }}>
           <Title level={5}>{row.name}{'role' in row && '（' + row.id + '）'}</Title>
           {blocked ? <Alert type="warning" showIcon message={'此角色仍有 ' + blocked}
-            description="請先將員工改綁其他角色，並為子角色更換父節點，再刪除此角色。" /> :
-            <Alert type="warning" showIcon message={'role' in row ? '此帳號將立即登出，且無法再次登入。' : '此角色將從列表移除，無法再指派給員工或作為父節點。'}
-              description="刪除後保留原始資料及歷史操作紀錄。" />}
-        </div> :
-        change.type === 'grant' && 'parent' in row ? <>
-          <p>角色　<strong>{row.name}</strong>　　父節點　{name(row.parent)}</p>
-          <Alert showIcon type="info" message="只能授予直屬上級持有的權限。編輯和刪除分開授權。" />
-          {(['role','staff'] as const).map(key => <div key={key} style={{ margin: '20px 0' }}>
-            <p><Text strong>{key === 'role' ? '角色配置' : '員工配置'}</Text></p>
-            <Space size={26}>{allRights.filter(r => r.toLowerCase().includes(key)).map(r => {
-              const enabled = allowed(data, row.parent).includes(r);
-              return <Checkbox key={r} checked={enabled && row.rights.includes(r)} disabled={!enabled}
-                onChange={e => setChange({ type: 'grant', row: { ...row, rights: allRights.filter(id =>
-                  allowed(data, row.parent).includes(id) && (id === r ? e.target.checked : row.rights.includes(id))) } })}>
-                {rights[r]}{r === 'role' ? '（60103）' : r === 'staff' ? '（60205）' : ''}</Checkbox>;
-            })}</Space>
-          </div>)}
-        </> :
-        <Form layout="vertical" style={{ marginTop: 20 }}>
-          {'role' in row && <Form.Item label="用戶名"><Input value={row.id} disabled /></Form.Item>}
-          <Form.Item required label={isRole ? '角色名稱' : '歸屬人'}>
-            <Input value={row.name} onChange={e => setChange({ type: 'edit', row: { ...row, name: e.target.value } })}/>
-          </Form.Item>
-          <Form.Item required label={isRole ? '父節點' : '角色名稱'}>
-            {'role' in row ? <Select aria-label="角色名稱" value={row.role} options={options(roles.filter(r => below(data, actor, r.id)))}
-              onChange={role => setChange({ type: 'edit', row: { ...row, role } })} /> :
-              <Select aria-label="父節點" value={row.parent} options={options(roles.filter(r =>
-                (actor.role === r.id || below(data, actor, r.id)) && r.id !== row.id && !ancestors(data, r.id).some(a => a.id === row.id)))}
-                onChange={parent => setChange({ type: 'edit', row: { ...row, parent } })} />}
-          </Form.Item>
-        </Form>)}
-    </Modal>
-  </div>;
+            description="请先将员工改绑其他角色，并为子角色更换父节点，再删除此角色。" /> :
+            <Alert type="warning" showIcon message={'role' in row ? '此账号将立即登出，且无法再次登录。' : '此角色将从列表移除，无法再指派给员工或作为父节点。'}
+              description="删除后保留原始资料及历史操作记录。" />}
+        </div>
+      </Modal> : change.type === 'grant' && 'parent' in row
+        ? <AccessModal data={data} role={row} cancel={() => setChange(undefined)} save={save} />
+        : <RecordModal data={data} actor={actor} change={change} cancel={() => setChange(undefined)} save={save} />)}
+  </ConfigProvider>;
 }
