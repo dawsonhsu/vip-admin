@@ -1,6 +1,12 @@
 export interface OnlineCountRecord {
   time: string;
   count: number | null;
+  android: number | null;
+  ios: number | null;
+  h5: number | null;
+  pc: number | null;
+  mini: number | null;
+  other: number | null;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -25,6 +31,20 @@ function countAt(time: number) {
   return Math.round(daily + 55 * Math.sin(slot * 0.19) + 18 * Math.sin(slot * 1.7));
 }
 
+function splitDevices(count: number | null, slot: number) {
+  if (count === null) {
+    return { android: null, ios: null, h5: null, pc: null, mini: null, other: null };
+  }
+  const other = Math.round(1.5 + 1.5 * Math.sin(slot * 0.23));
+  const remaining = count - other;
+  const ios = Math.round(remaining * (0.14 + 0.008 * Math.sin(slot * 0.07)));
+  const h5 = Math.round(remaining * (0.24 + 0.012 * Math.cos(slot * 0.05)));
+  const pc = Math.round(remaining * (0.05 + 0.004 * Math.sin(slot * 0.09)));
+  const mini = Math.round(remaining * (0.09 + 0.006 * Math.cos(slot * 0.04)));
+  const android = remaining - ios - h5 - pc - mini;
+  return { android, ios, h5, pc, mini, other };
+}
+
 export function getOnlineCountHistory(startDate: string, endDate: string, now = Date.now()): OnlineCountRecord[] {
   const midnight = (date: string) => Date.parse(`${date}T00:00:00+08:00`);
   const firstDay = midnight(getOnlineCountDate(now)) - 13 * DAY_MS;
@@ -33,7 +53,8 @@ export function getOnlineCountHistory(startDate: string, endDate: string, now = 
   const records: OnlineCountRecord[] = [];
   for (let t = start; t <= end; t += INTERVAL_MS) {
     const time = new Date(t + GMT8_MS).toISOString().slice(0, 19).replace('T', ' ');
-    records.push({ time, count: time.endsWith('03:20:00') ? null : countAt(t) });
+    const count = time.endsWith('03:20:00') ? null : countAt(t);
+    records.push({ time, count, ...splitDevices(count, t / INTERVAL_MS) });
   }
   return records;
 }
