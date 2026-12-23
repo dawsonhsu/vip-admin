@@ -2,10 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, Card, Modal, Space, Typography, message, theme } from 'antd';
+import { Button, Card, Modal, Segmented, Space, Typography, message, theme } from 'antd';
 import { ExclamationCircleOutlined, SaveOutlined, SendOutlined, UndoOutlined } from '@ant-design/icons';
 import FilplayLobbyBoard from '@/components/FilplayLobbyBoard';
 import FilplayFeaturedGameModal from '@/components/FilplayFeaturedGameModal';
+import FilplayMediaField from '@/components/FilplayMediaField';
 import {
   buildFilplayHomeConfig,
   clearFilplayDraft,
@@ -17,11 +18,33 @@ import {
   saveFilplayDraft,
   type FilplayHomeConfig,
   type FilplayHomeSnapshot,
+  type FilplayMedia,
   type FilplayStorageResult,
   type HomeGameImages,
 } from '@/data/filplayHomeData';
 
 const { Title, Text } = Typography;
+type Screen = 'launch' | 'login' | 'lobby';
+const mediaFields = [
+  { key: 'launchImage', screen: 'launch', label: '啟動圖片', e2eId: 'filplay-launch-image', video: false },
+  { key: 'loginImage', screen: 'login', label: '登入背景圖', e2eId: 'filplay-login-image', video: false },
+  { key: 'loginAnimation', screen: 'login', label: '登入背景動畫', e2eId: 'filplay-login-animation', video: true },
+  { key: 'lobbyImage', screen: 'lobby', label: '首頁背景圖', e2eId: 'filplay-lobby-image', video: false },
+] as const;
+
+function LoginAnimation({ src }: { src: string }) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <video
+      src={src}
+      autoPlay muted loop playsInline controls={false} tabIndex={-1}
+      aria-hidden="true"
+      onPlaying={() => setPlaying(true)}
+      onError={() => setPlaying(false)}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: playing ? 1 : 0, pointerEvents: 'none' }}
+    />
+  );
+}
 
 export default function FilplayHomePage() {
   const { token } = theme.useToken();
@@ -31,9 +54,13 @@ export default function FilplayHomePage() {
   const [published, setPublished] = useState<FilplayHomeSnapshot>(() => ({ config: buildFilplayHomeConfig(), savedAt: '' }));
   const [lastEdited, setLastEdited] = useState('');
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
+  const [screen, setScreen] = useState<Screen>('lobby');
+  const [loginPreviewMode, setLoginPreviewMode] = useState('animation');
+  const [uploading, setUploading] = useState(false);
   const [ready, setReady] = useState(false);
   const initialized = useRef(false);
   const differs = !sameFilplayHomeConfig(draft, published.config);
+  const editingDisabled = !ready || uploading;
 
   const storageError = (result: FilplayStorageResult, action: string) => {
     if (result.ok) return;
@@ -88,6 +115,13 @@ export default function FilplayHomePage() {
     setLastEdited(new Date().toISOString());
   };
 
+  const updateMedia = <K extends keyof FilplayMedia,>(key: K, value: FilplayMedia[K], label: string) => {
+    setDraft((current) => ({ ...current, media: { ...current.media, [key]: value } }));
+    setLastEdited(new Date().toISOString());
+    if (key === 'loginAnimation' && value) setLoginPreviewMode('animation');
+    messageApi.success(`已${value ? '更新' : '移除'}${label}`);
+  };
+
   const saveGame = (gameId: string, images: HomeGameImages) => {
     if (editingSlot === null) return;
     const occupied = draft.slots.findIndex((id, index) => id === gameId && index !== editingSlot);
@@ -131,12 +165,13 @@ export default function FilplayHomePage() {
   const confirmPublish = () => {
     const incomplete = incompleteFilplaySlots(draft);
     if (incomplete.length) {
+      setScreen('lobby');
       messageApi.error(`第 ${incomplete.join('、')} 格尚未完成，請補齊遊戲、大圖與小圖`);
       return;
     }
     modal.confirm({
-      title: '確認發布 Filplay 首頁？',
-      content: '發布後前台大廳立即更新。',
+      title: '確認發布 Filplay 畫面配置？',
+      content: '將同時發布啟動頁、登入頁與首頁。',
       icon: <ExclamationCircleOutlined />,
       okText: '確認發布',
       cancelText: '取消',
@@ -148,7 +183,7 @@ export default function FilplayHomePage() {
         if (!result.ok) { storageError(result, '發布'); return Promise.reject(new Error('storage')); }
         setPublished(next);
         setLastEdited('');
-        messageApi.success('Filplay 首頁已發布');
+        messageApi.success('Filplay 畫面配置已發布');
       },
     });
   };
@@ -161,27 +196,87 @@ export default function FilplayHomePage() {
     <div data-e2e-id="filplay-home-page">
       {modalContext}
       {messageContext}
-      <div style={{ marginBottom: 16 }}><Title level={4} style={{ margin: 0 }}>Filplay 首頁配置</Title></div>
+      <div style={{ marginBottom: 16 }}><Title level={4} style={{ margin: 0 }}>Filplay 畫面配置</Title></div>
       <Card size="small" data-e2e-id="filplay-home-config-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16, paddingBottom: 12, borderBottom: `1px solid ${token.colorSplit}` }}>
           <Text type="secondary" data-e2e-id="filplay-home-status-text">{statusText}</Text>
           <Space wrap>
-            {differs && <Button icon={<UndoOutlined />} onClick={restorePublished} disabled={!ready} data-e2e-id="filplay-restore-published-btn">還原為已發布</Button>}
-            <Button icon={<SaveOutlined />} onClick={saveDraft} disabled={!ready} data-e2e-id="filplay-save-draft-btn">儲存草稿</Button>
-            <Button type="primary" icon={<SendOutlined />} onClick={confirmPublish} disabled={!ready} data-e2e-id="filplay-publish-btn">發布</Button>
+            {differs && <Button icon={<UndoOutlined />} onClick={restorePublished} disabled={editingDisabled} data-e2e-id="filplay-restore-published-btn">還原為已發布</Button>}
+            <Button icon={<SaveOutlined />} onClick={saveDraft} disabled={editingDisabled} data-e2e-id="filplay-save-draft-btn">儲存草稿</Button>
+            <Button type="primary" icon={<SendOutlined />} onClick={confirmPublish} disabled={editingDisabled} data-e2e-id="filplay-publish-btn">發布</Button>
           </Space>
         </div>
-        <FilplayLobbyBoard
-          config={draft}
-          onEdit={(index) => { if (ready) setEditingSlot(index); }}
-          onSwap={(source, target) => {
-            if (!ready) return;
-            const next = cloneFilplayHomeConfig(draft);
-            [next.slots[source], next.slots[target]] = [next.slots[target], next.slots[source]];
-            updateDraft(next);
-          }}
+        <Segmented
+          value={screen}
+          options={[{ label: '啟動頁', value: 'launch' }, { label: '登入頁', value: 'login' }, { label: '首頁', value: 'lobby' }]}
+          onChange={(value) => setScreen(value as Screen)}
+          disabled={editingDisabled}
+          data-e2e-id="filplay-screen-segmented"
+          style={{ marginBottom: 16 }}
         />
-        <Text type="secondary" style={{ display: 'block', textAlign: 'center', marginTop: 12 }}>點擊格子編輯，拖曳可互換位置</Text>
+        {screen === 'login' && draft.media.loginAnimation && (
+          <div style={{ maxWidth: 1100, margin: '0 auto 12px', textAlign: 'right' }}>
+            <Segmented
+              size="small"
+              value={loginPreviewMode}
+              options={[{ label: '動畫', value: 'animation' }, { label: '靜態圖', value: 'static' }]}
+              onChange={(value) => setLoginPreviewMode(value)}
+              data-e2e-id="filplay-login-preview-mode"
+            />
+          </div>
+        )}
+        {screen === 'lobby' ? (
+          <>
+            <FilplayLobbyBoard
+              config={draft}
+              onEdit={(index) => { if (!editingDisabled) setEditingSlot(index); }}
+              onSwap={(source, target) => {
+                if (editingDisabled) return;
+                const next = cloneFilplayHomeConfig(draft);
+                [next.slots[source], next.slots[target]] = [next.slots[target], next.slots[source]];
+                updateDraft(next);
+              }}
+            />
+            <Text type="secondary" style={{ display: 'block', textAlign: 'center', marginTop: 12 }}>點擊格子編輯，拖曳可互換位置</Text>
+          </>
+        ) : (
+          <div
+            data-e2e-id={`filplay-${screen}-board`}
+            style={{
+              position: 'relative', width: '100%', maxWidth: 1100, aspectRatio: '1280 / 640', margin: '0 auto',
+              background: `url("${screen === 'launch' ? draft.media.launchImage : draft.media.loginImage}") center / cover no-repeat`,
+              borderRadius: token.borderRadiusLG, overflow: 'hidden', userSelect: 'none',
+            }}
+          >
+            {screen === 'login' && draft.media.loginAnimation && loginPreviewMode === 'animation' && (
+              <LoginAnimation key={draft.media.loginAnimation} src={draft.media.loginAnimation} />
+            )}
+            <img
+              src="/filplay-home/ui-logo.webp" alt="Filplay" draggable={false}
+              style={screen === 'launch'
+                ? { position: 'absolute', left: '50%', top: '50%', width: '34%', transform: 'translate(-50%, -50%)', pointerEvents: 'none' }
+                : { position: 'absolute', left: '75%', top: '18%', width: '15%', pointerEvents: 'none' }}
+            />
+            {screen === 'login' && (
+              <div style={{ position: 'absolute', left: '67.5%', top: '41%', width: '30%', height: '11%', display: 'grid', placeItems: 'center', borderRadius: 999, background: '#26b853', color: '#fff', fontSize: 'clamp(10px, 1.5vw, 20px)', fontWeight: 600, pointerEvents: 'none' }}>Phone Number</div>
+            )}
+          </div>
+        )}
+        <div style={{ display: 'flex', alignItems: 'stretch', gap: 16, flexWrap: 'wrap', maxWidth: 1100, margin: '20px auto 0' }}>
+          {mediaFields.filter((field) => field.screen === screen).map((field) => (
+            <FilplayMediaField
+              key={field.key}
+              label={field.label}
+              value={draft.media[field.key]}
+              video={field.video}
+              e2eId={field.e2eId}
+              disabled={editingDisabled}
+              onChange={(value) => updateMedia(field.key, value, field.label)}
+              onRemove={field.video ? () => updateMedia('loginAnimation', undefined, field.label) : undefined}
+              onUploadingChange={setUploading}
+            />
+          ))}
+        </div>
       </Card>
       {editingSlot !== null && (
         <FilplayFeaturedGameModal

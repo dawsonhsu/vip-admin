@@ -14,9 +14,17 @@ export interface HomeGameImages {
 type Slot = string | null;
 export type FilplaySlots = [Slot, Slot, Slot, Slot, Slot, Slot];
 
+export interface FilplayMedia {
+  launchImage: string;
+  loginImage: string;
+  loginAnimation?: string;
+  lobbyImage: string;
+}
+
 export interface FilplayHomeConfig {
   slots: FilplaySlots;
   homeImages: Record<string, HomeGameImages>;
+  media: FilplayMedia;
 }
 
 export interface FilplayHomeSnapshot {
@@ -45,6 +53,12 @@ export const featuredGameById = new Map(featuredGames.map((game) => [game.id, ga
 
 export function buildFilplayHomeConfig(): FilplayHomeConfig {
   return {
+    media: {
+      launchImage: '/filplay-home/launch-bg.webp',
+      loginImage: '/filplay-home/login-bg.webp',
+      loginAnimation: '/filplay-home/login-anim.mp4',
+      lobbyImage: '/filplay-home/lobby-bg.webp',
+    },
     slots: [
       'rpg_slot_73',
       'pg_slot_pinata_wins_1492288',
@@ -62,6 +76,7 @@ export function buildFilplayHomeConfig(): FilplayHomeConfig {
 
 export function cloneFilplayHomeConfig(config: FilplayHomeConfig): FilplayHomeConfig {
   return {
+    media: { ...config.media },
     slots: [...config.slots],
     homeImages: Object.fromEntries(Object.entries(config.homeImages).map(([id, images]) => [id, { ...images }])),
   };
@@ -69,6 +84,7 @@ export function cloneFilplayHomeConfig(config: FilplayHomeConfig): FilplayHomeCo
 
 export function sameFilplayHomeConfig(a: FilplayHomeConfig, b: FilplayHomeConfig): boolean {
   return a.slots.every((id, index) => id === b.slots[index])
+    && (['launchImage', 'loginImage', 'loginAnimation', 'lobbyImage'] as const).every((key) => a.media[key] === b.media[key])
     && featuredGames.every(({ id }) => a.homeImages[id]?.big === b.homeImages[id]?.big
       && a.homeImages[id]?.small === b.homeImages[id]?.small);
 }
@@ -80,7 +96,7 @@ export function incompleteFilplaySlots(config: FilplayHomeConfig): number[] {
 }
 
 // One storage entry makes publishing and clearing the saved draft atomic.
-export const FILPLAY_HOME_STORAGE_KEY = 'vipadmin.filplayHome.v1';
+export const FILPLAY_HOME_STORAGE_KEY = 'vipadmin.filplayHome.v2';
 
 interface FilplayHomeStorage {
   published: FilplayHomeSnapshot;
@@ -93,15 +109,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isMediaSource(value: unknown, video = false): value is string {
+  if (typeof value !== 'string') return false;
+  return video
+    ? /^\/filplay-home\/[\w/-]+\.mp4$/.test(value) || /^data:video\/mp4;base64,[A-Za-z0-9+/=]+$/.test(value)
+    : /^\/filplay-home\/[\w/-]+\.(webp|png|jpe?g)$/.test(value) || /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value);
+}
+
 function isSnapshot(value: unknown): value is FilplayHomeSnapshot {
   if (!isRecord(value) || typeof value.savedAt !== 'string' || !Number.isFinite(Date.parse(value.savedAt))) return false;
   const config = value.config;
   if (!isRecord(config) || !Array.isArray(config.slots) || config.slots.length !== 6 || !isRecord(config.homeImages)) return false;
+  const media = config.media;
+  if (!isRecord(media) || !['launchImage', 'loginImage', 'lobbyImage'].every((key) => isMediaSource(media[key]))
+    || (media.loginAnimation !== undefined && !isMediaSource(media.loginAnimation, true))) return false;
   const ids = config.slots.filter((id) => id !== null);
   if (!ids.every((id) => typeof id === 'string' && featuredGameById.has(id)) || new Set(ids).size !== ids.length) return false;
   return Object.entries(config.homeImages).every(([id, images]) => featuredGameById.has(id) && isRecord(images)
-    && ['big', 'small'].every((size) => images[size] === undefined || (typeof images[size] === 'string'
-      && (/^\/filplay-home\/[\w-]+\.webp$/.test(images[size]) || /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(images[size])))));
+    && ['big', 'small'].every((size) => images[size] === undefined || isMediaSource(images[size])));
 }
 
 export function readFilplayHomeStorage(): FilplayHomeStorage | null {

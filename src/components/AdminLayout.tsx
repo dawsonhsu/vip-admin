@@ -117,7 +117,7 @@ const menuItems: MenuItem[] = [
     children: [
       { key: '/admin/client-config', icon: <MobileOutlined />, label: <span data-e2e-id="layout-menu-client-config">客戶端配置</span> },
       { key: '/admin/home-sections', icon: <AppstoreOutlined />, label: <span data-e2e-id="layout-menu-home-sections">首頁板塊配置</span> },
-      { key: '/admin/filplay-home', icon: <AppstoreOutlined />, label: <span data-e2e-id="layout-menu-filplay-home">Filplay 首頁配置</span> },
+      { key: '/admin/filplay-home', icon: <AppstoreOutlined />, label: <span data-e2e-id="layout-menu-filplay-home">Filplay 畫面配置</span> },
       { key: '/admin/activity-list', icon: <NotificationOutlined />, label: <span data-e2e-id="layout-menu-activity-list">活動列表</span> },
       { key: '/admin/ops-tools', icon: <ToolOutlined />, label: <span data-e2e-id="layout-menu-ops-tools">運營小工具</span> },
       { key: '/admin/jackpot-board', icon: <NotificationOutlined />, label: <span data-e2e-id="layout-menu-jackpot-board">爆獎榜管理</span> },
@@ -172,7 +172,7 @@ const breadcrumbMap: Record<string, string> = {
   '/admin/game-management': '遊戲管理',
   '/admin/client-config': '客戶端配置',
   '/admin/home-sections': '首頁板塊配置',
-  '/admin/filplay-home': 'Filplay 首頁配置',
+  '/admin/filplay-home': 'Filplay 畫面配置',
   '/admin/activity-list': '活動列表',
   '/admin/ops-tools': '運營小工具',
   '/admin/jackpot-board': '爆獎榜管理',

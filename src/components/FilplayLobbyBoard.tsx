@@ -31,7 +31,7 @@ export default function FilplayLobbyBoard({ config, onEdit, onSwap }: Props) {
       data-e2e-id="filplay-lobby-board"
       style={{
         position: 'relative', width: '100%', maxWidth: 1100, aspectRatio: '1280 / 640', margin: '0 auto',
-        background: 'url(/filplay-home/lobby-bg.webp) center / cover no-repeat',
+        background: `url("${config.media.lobbyImage}") center / cover no-repeat`,
         borderRadius: token.borderRadiusLG,
         '--filplay-focus-color': token.colorPrimary,
       } as React.CSSProperties}
