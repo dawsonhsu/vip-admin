@@ -16,6 +16,8 @@ import { allowed, applyChange, below, childrenOf, denied, findRole, initial,
 import type { Change, Directory, Person, Role } from '@/data/branchAdmin';
 
 const staffSearch = { labelWrap: true, labelWidth: 130 };
+const roleSearch = { labelWidth: 76, defaultCollapsed: false, collapseRender: false as const };
+const statusOptions = [{ label: '启用', value: 1 }, { label: '禁用', value: 2 }];
 const storageKey = 'vip-admin:branch-demo:v2';
 const actorKey = storageKey + ':view';
 type Row = Role | Person;
@@ -34,12 +36,12 @@ function present(x: Row, data: Directory) {
     status, security_requirements: x.unbound ? '弱' : '强', group_id: x.role,
     created_at: created, create_name: x.creator || '运营总监', updated_at: updated, operator_name: editor,
   } : {
-    ...common, name: x.name, state: status, pname: findRole(data, x.parent)?.name ?? '—',
+    ...common, name: x.name, state: status, parentId: x.parent, pname: findRole(data, x.parent)?.name ?? '—',
     total: staffOf(data, x.id).length, create_at: created, update_at: updated, update_name: editor,
   };
 }
 type RecordRow = ReturnType<typeof present>;
-type Query = { keyword?: string; status?: number; group_id?: string };
+type Query = { keyword?: string; status?: number; group_id?: string; parentId?: string };
 
 export default function BranchAdmin({ view }: { view: 'roles' | 'staff' }) {
   const isRole = view === 'roles';
@@ -129,21 +131,35 @@ export default function BranchAdmin({ view }: { view: 'roles' | 'staff' }) {
     }
     return column;
   });
-  const search: ProColumns<RecordRow>[] = [
+  const roleOptions = roles.map(r => ({ label: r.name, value: r.id }));
+  const roleFilters: ProColumns<RecordRow>[] = [
+    { dataIndex: 'keyword', title: '角色名称', hideInTable: true,
+      fieldProps: { placeholder: '请输入角色名称', allowClear: true } },
+    { dataIndex: 'status', title: '状态', hideInTable: true, valueType: 'select',
+      fieldProps: { options: statusOptions, placeholder: '全部', allowClear: true } },
+    { dataIndex: 'parentId', title: '父节点', hideInTable: true, valueType: 'select',
+      fieldProps: { options: roleOptions, placeholder: '全部', allowClear: true, showSearch: true, optionFilterProp: 'label' } },
+  ];
+  const staffFilters: ProColumns<RecordRow>[] = [
     { dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: '请输入' + field.title },
       title: () => <Dropdown trigger={['click']} menu={{
         items: searchBy.map(c => ({ label: c.title, key: c.dataIndex })), selectedKeys: [field.dataIndex],
         onClick: e => setField(searchBy.find(c => c.dataIndex === e.key) || searchBy[0]),
       }}><Typography.Link>{field.title} <DownOutlined /></Typography.Link></Dropdown> },
     { dataIndex: 'status', title: '状态', hideInTable: true, valueType: 'select',
-      fieldProps: { options: [{ label: '启用', value: 1 }, { label: '禁用', value: 2 }] } },
+      fieldProps: { options: statusOptions } },
     { dataIndex: 'group_id', title: '角色', hideInTable: true, valueType: 'select',
-      fieldProps: { options: roles.map(r => ({ label: r.name, value: r.id })) } },
+      fieldProps: { options: roleOptions } },
   ];
-  const records = (isRole ? roles : people).map(r => present(r, data)).filter(r =>
-    !('username' in r) || ((!query.group_id || r.group_id === query.group_id) &&
-    (!query.status || r.status === query.status) &&
-    (!query.keyword || r[field.dataIndex]?.toLowerCase().includes(query.keyword.trim().toLowerCase()))));
+  const keyword = query.keyword?.trim().toLowerCase() || '';
+  const records = (isRole ? roles : people).map(r => present(r, data)).filter(r => {
+    if ('parentId' in r) {
+      return (!query.parentId || r.parentId === query.parentId) &&
+        (!query.status || r.state === query.status) && r.name.toLowerCase().includes(keyword);
+    }
+    return (!query.group_id || r.group_id === query.group_id) &&
+      (!query.status || r.status === query.status) && (!keyword || r[field.dataIndex]?.toLowerCase().includes(keyword));
+  });
   const demo = <Select key="demo" aria-label="示范视角" style={{ width: 230 }} value={actor?.id}
     prefix={<SwapOutlined />} placeholder="请选择示范视角" onChange={switchTo}
     options={people.filter(p => !p.disabled).map(p => ({ value: p.id, label: '示例 · ' + name(p.role) + ' / ' + p.name }))} />;
@@ -162,11 +178,11 @@ export default function BranchAdmin({ view }: { view: 'roles' | 'staff' }) {
     {context}
     {!actor || !held.includes(isRole ? 'listRole' : 'listStaff') ? <Alert type="warning"
       message={actor ? '没有列表权限' : '账号已删除或禁用，登录已失效'} action={<Space>{demo}{tools}</Space>}/> :
-      <ProTable<RecordRow, Query> key={who} rowKey="id" columns={isRole ? cols : [...search, ...cols]}
+      <ProTable<RecordRow, Query> key={who} rowKey="id" columns={[...(isRole ? roleFilters : staffFilters), ...cols]}
         dataSource={records} rowSelection={false} bordered
         onSubmit={q => setQuery(q)} onReset={() => { setField(searchBy[0]); setQuery({}); }}
-        search={isRole ? false : staffSearch}
-        scroll={{ x: 'max-content', y: isRole ? 'calc(100dvh - 290px)' : 'calc(100vh - 315px)' }}
+        search={isRole ? roleSearch : staffSearch}
+        scroll={{ x: 'max-content', y: isRole ? 'calc(100dvh - 370px)' : 'calc(100vh - 315px)' }}
         pagination={{ showQuickJumper: true, showSizeChanger: true }}
         options={{ reload: () => { setData(read()); } }}
         toolBarRender={() => [demo, tools, held.includes(isRole ? 'addRole' : 'addStaff') &&
