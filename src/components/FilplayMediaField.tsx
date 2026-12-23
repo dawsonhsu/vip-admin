@@ -42,8 +42,7 @@ function validateImage(file: File): Promise<void> {
     };
     const timeout = window.setTimeout(() => finish(imageReadError), 15000);
     image.onerror = () => finish(imageReadError);
-    image.onload = () => finish(image.naturalWidth === 1688 && image.naturalHeight === 896
-      ? undefined : '圖片尺寸須為 1688 × 896');
+    image.onload = () => finish();
     image.src = url;
   });
 }
@@ -62,7 +61,6 @@ function validateVideo(file: File): Promise<void> {
       else resolve();
     };
     const metadataError = () => {
-      if (video.videoWidth !== 1688 || video.videoHeight !== 896) return '動畫尺寸須為 1688 × 896';
       if (!Number.isFinite(video.duration) || video.duration <= 0) return videoReadError;
       if (video.duration > 15) return '動畫不可超過 15 秒';
       return undefined;
@@ -137,7 +135,7 @@ export default function FilplayMediaField({ label, value, video = false, e2eId, 
           : <Text type="secondary" style={{ display: 'grid', height: '100%', placeItems: 'center' }}>尚未上傳</Text>}
       </div>
       <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 8 }}>
-        {video ? '選填，MP4（H.264），1688 × 896，15 秒、2MB 以內，靜音循環播放' : '1688 × 896，WebP、PNG 或 JPG，500KB 以內'}
+        {video ? '選填，MP4（H.264），建議 1688 × 896，15 秒、2MB 以內，靜音循環播放' : '建議 1688 × 896，WebP、PNG 或 JPG，500KB 以內'}
       </Text>
       {video && <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>動畫載入前或無法播放時顯示登入背景圖</Text>}
       <Space style={{ marginTop: 12 }}>

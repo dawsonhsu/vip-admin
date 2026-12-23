@@ -1,6 +1,9 @@
+import type { GameType } from './memberStatsData';
+
 export interface FeaturedGame {
   id: string;
   vendorGameId: string;
+  gameType: GameType;
   provider: string;
   name: string;
   listImage: string;
@@ -33,20 +36,20 @@ export interface FilplayHomeSnapshot {
 }
 
 export const featuredGames: FeaturedGame[] = [
-  { id: 'jili_slot_super_ace_49', vendorGameId: '49', provider: 'JILI', name: 'Super Ace', listImage: '/filplay-home/list-jili-49.webp' },
-  { id: '68754186094772273', vendorGameId: '696', provider: 'JILI', name: 'Fortune Garuda 500', listImage: '/filplay-home/list-jili-696.webp' },
-  { id: 'pg_slot_pinata_wins_1492288', vendorGameId: '1492288', provider: 'PG', name: 'Pinata Wins', listImage: '/filplay-home/list-pg-1492288.webp' },
-  { id: 'pg_slot_wild_bounty_showdown_135', vendorGameId: '135', provider: 'PG', name: 'Wild Bounty Showdown', listImage: '/filplay-home/list-pg-135.webp' },
-  { id: 'rpg_slot_73', vendorGameId: '73', provider: 'RPG', name: 'Leprechaun Riches', listImage: '/filplay-home/list-rpg-73.webp' },
-  { id: 'rpg_slot_82', vendorGameId: '82', provider: 'RPG', name: 'Zeus', listImage: '/filplay-home/list-rpg-82.webp' },
-  { id: 'pp_slot_sugar_rush_1000_vs20sugarrushx', vendorGameId: 'vs20sugarrushx', provider: 'PP', name: 'Sugar Rush 1000', listImage: '/filplay-home/list-pp-vs20sugarrushx.webp' },
-  { id: '20250922204005', vendorGameId: '22071', provider: 'FC', name: 'SUGAR BANG BANG 2', listImage: '/filplay-home/list-fc-22071.webp' },
-  { id: 'pg_slot_wild_ape_1508783', vendorGameId: '1508783', provider: 'PG', name: 'Wild Ape #3258', listImage: '/filplay-home/list-pg-1508783.webp' },
-  { id: 'jili_slot_super_ace_deluxe_403', vendorGameId: '403', provider: 'JILI', name: 'Super Ace Deluxe', listImage: '/filplay-home/list-jili-403.webp' },
-  { id: 'jili_slot_fortune_gems_109', vendorGameId: '109', provider: 'JILI', name: 'Fortune Gems', listImage: '/filplay-home/list-jili-109.webp' },
-  { id: 'jili_slot_golden_empire_103', vendorGameId: '103', provider: 'JILI', name: 'Golden Empire', listImage: '/filplay-home/list-jili-103.webp' },
-  { id: 'rpg_slot_100', vendorGameId: '100', provider: 'RPG', name: 'MAHJONG WINS', listImage: '/filplay-home/list-rpg-100.webp' },
-  { id: 'pg_slot_mahjong_ways_74', vendorGameId: '74', provider: 'PG', name: 'Mahjong Ways 2', listImage: '/filplay-home/list-pg-74.webp' },
+  { id: 'jili_slot_super_ace_49', vendorGameId: '49', gameType: 'Slots', provider: 'JILI', name: 'Super Ace', listImage: '/filplay-home/list-jili-49.webp' },
+  { id: '68754186094772273', vendorGameId: '696', gameType: 'Slots', provider: 'JILI', name: 'Fortune Garuda 500', listImage: '/filplay-home/list-jili-696.webp' },
+  { id: 'pg_slot_pinata_wins_1492288', vendorGameId: '1492288', gameType: 'Slots', provider: 'PG', name: 'Pinata Wins', listImage: '/filplay-home/list-pg-1492288.webp' },
+  { id: 'pg_slot_wild_bounty_showdown_135', vendorGameId: '135', gameType: 'Slots', provider: 'PG', name: 'Wild Bounty Showdown', listImage: '/filplay-home/list-pg-135.webp' },
+  { id: 'rpg_slot_73', vendorGameId: '73', gameType: 'Slots', provider: 'RPG', name: 'Leprechaun Riches', listImage: '/filplay-home/list-rpg-73.webp' },
+  { id: 'rpg_slot_82', vendorGameId: '82', gameType: 'Slots', provider: 'RPG', name: 'Zeus', listImage: '/filplay-home/list-rpg-82.webp' },
+  { id: 'pp_slot_sugar_rush_1000_vs20sugarrushx', vendorGameId: 'vs20sugarrushx', gameType: 'Slots', provider: 'PP', name: 'Sugar Rush 1000', listImage: '/filplay-home/list-pp-vs20sugarrushx.webp' },
+  { id: '20250922204005', vendorGameId: '22071', gameType: 'Slots', provider: 'FC', name: 'SUGAR BANG BANG 2', listImage: '/filplay-home/list-fc-22071.webp' },
+  { id: 'pg_slot_wild_ape_1508783', vendorGameId: '1508783', gameType: 'Slots', provider: 'PG', name: 'Wild Ape #3258', listImage: '/filplay-home/list-pg-1508783.webp' },
+  { id: 'jili_slot_super_ace_deluxe_403', vendorGameId: '403', gameType: 'Slots', provider: 'JILI', name: 'Super Ace Deluxe', listImage: '/filplay-home/list-jili-403.webp' },
+  { id: 'jili_slot_fortune_gems_109', vendorGameId: '109', gameType: 'Slots', provider: 'JILI', name: 'Fortune Gems', listImage: '/filplay-home/list-jili-109.webp' },
+  { id: 'jili_slot_golden_empire_103', vendorGameId: '103', gameType: 'Slots', provider: 'JILI', name: 'Golden Empire', listImage: '/filplay-home/list-jili-103.webp' },
+  { id: 'rpg_slot_100', vendorGameId: '100', gameType: 'Slots', provider: 'RPG', name: 'MAHJONG WINS', listImage: '/filplay-home/list-rpg-100.webp' },
+  { id: 'pg_slot_mahjong_ways_74', vendorGameId: '74', gameType: 'Slots', provider: 'PG', name: 'Mahjong Ways 2', listImage: '/filplay-home/list-pg-74.webp' },
 ];
 
 export const featuredGameById = new Map(featuredGames.map((game) => [game.id, game]));

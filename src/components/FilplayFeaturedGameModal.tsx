@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Button, Col, Form, Modal, Row, Select, Space, Typography, Upload, message, theme } from 'antd';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Cascader, Col, Form, Modal, Row, Space, Typography, Upload, message, theme } from 'antd';
 import { CloseOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons';
 import {
   cloneFilplayHomeConfig,
@@ -18,6 +18,13 @@ const imageFields = [
   { key: 'small' as const, label: '首頁小圖', height: 896, usage: '用於第 2～5 格' },
 ];
 
+interface GameCascaderOption {
+  value: string;
+  label: string;
+  children?: GameCascaderOption[];
+  disabled?: boolean;
+}
+
 interface Props {
   slotIndex: number;
   config: FilplayHomeConfig;
@@ -26,7 +33,7 @@ interface Props {
   onRemove: () => void;
 }
 
-function readImage(file: File): Promise<{ url: string; width: number; height: number }> {
+function readImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('read'));
@@ -35,7 +42,7 @@ function readImage(file: File): Promise<{ url: string; width: number; height: nu
       const url = reader.result as string;
       const image = new Image();
       image.onerror = () => reject(new Error('decode'));
-      image.onload = () => resolve({ url, width: image.naturalWidth, height: image.naturalHeight });
+      image.onload = () => resolve(url);
       image.src = url;
     };
     reader.readAsDataURL(file);
@@ -57,8 +64,29 @@ export default function FilplayFeaturedGameModal({ slotIndex, config, onCancel, 
   }, []);
   const game = gameId ? featuredGameById.get(gameId) : undefined;
   const images = gameId ? homeImages[gameId] || {} : {};
+  const gameOptions = useMemo<GameCascaderOption[]>(() => (
+    Array.from(new Set(featuredGames.map((item) => item.gameType))).map((gameType) => {
+      const typeGames = featuredGames.filter((item) => item.gameType === gameType);
+      return {
+        value: gameType,
+        label: gameType,
+        children: Array.from(new Set(typeGames.map((item) => item.provider))).map((provider) => ({
+          value: provider,
+          label: provider,
+          children: typeGames.filter((item) => item.provider === provider).map((item) => {
+            const occupiedIndex = config.slots.findIndex((id, index) => id === item.id && index !== slotIndex);
+            return {
+              value: item.id,
+              label: `${item.name}（${item.vendorGameId}）${occupiedIndex >= 0 ? `・已在第 ${occupiedIndex + 1} 格` : ''}`,
+              disabled: occupiedIndex >= 0,
+            };
+          }),
+        })),
+      };
+    })
+  ), [config.slots, slotIndex]);
 
-  const uploadImage = async (file: File, size: ImageSize, height: number) => {
+  const uploadImage = async (file: File, size: ImageSize) => {
     if (!gameId || uploadLock.current) return;
     if (!['image/webp', 'image/png'].includes(file.type)) {
       messageApi.error('僅支援 WebP 或 PNG');
@@ -71,13 +99,9 @@ export default function FilplayFeaturedGameModal({ slotIndex, config, onCancel, 
     uploadLock.current = true;
     setUploading(size);
     try {
-      const image = await readImage(file);
+      const url = await readImage(file);
       if (!mounted.current) return;
-      if (image.width !== 734 || image.height !== height) {
-        messageApi.error(`圖片尺寸須為 734 × ${height}`);
-        return;
-      }
-      setHomeImages((current) => ({ ...current, [gameId]: { ...current[gameId], [size]: image.url } }));
+      setHomeImages((current) => ({ ...current, [gameId]: { ...current[gameId], [size]: url } }));
       setErrors((current) => ({ ...current, [size]: undefined }));
     } catch {
       if (mounted.current) messageApi.error('圖片讀取失敗，請重新上傳');
@@ -130,24 +154,26 @@ export default function FilplayFeaturedGameModal({ slotIndex, config, onCancel, 
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>位置：第 {slotIndex + 1} 格・{slotIndex === 0 || slotIndex === 5 ? '大格' : '小格'}</Text>
       <Form layout="vertical">
         <Form.Item label="遊戲" required validateStatus={errors.game ? 'error' : undefined} help={errors.game}>
-          <Select
-            showSearch
+          <Cascader
+            multiple={false}
+            changeOnSelect={false}
+            showSearch={{
+              filter: (inputValue, path) => path.some((option) =>
+                String(option.label).toLowerCase().includes(inputValue.toLowerCase()),
+              ),
+            }}
             allowClear
-            value={gameId}
+            value={game ? [game.gameType, game.provider, game.id] : undefined}
             disabled={!!uploading}
-            placeholder="搜尋遊戲名稱、供應商或遊戲代碼"
+            placeholder="選擇遊戲類型 → 廠商 → 遊戲"
             data-e2e-id="filplay-game-select"
-            optionFilterProp="searchText"
-            options={featuredGames.map((item) => {
-              const occupiedIndex = config.slots.findIndex((id, index) => id === item.id && index !== slotIndex);
-              return {
-                value: item.id,
-                label: `${item.name}（${item.provider}・${item.vendorGameId}）${occupiedIndex >= 0 ? `・已在第 ${occupiedIndex + 1} 格` : ''}`,
-                searchText: `${item.name} ${item.provider} ${item.vendorGameId}`,
-                disabled: occupiedIndex >= 0,
-              };
-            })}
-            onChange={(id: string | undefined) => { setGameId(id); setErrors({}); }}
+            style={{ width: '100%' }}
+            options={gameOptions}
+            onChange={(path, selectedOptions) => {
+              if (path?.length && (path.length !== 3 || selectedOptions.some((option) => option.disabled))) return;
+              setGameId(path?.[2]);
+              setErrors({});
+            }}
           />
         </Form.Item>
         <Row gutter={[20, 16]}>
@@ -171,7 +197,7 @@ export default function FilplayFeaturedGameModal({ slotIndex, config, onCancel, 
                     accept="image/webp,image/png"
                     showUploadList={false}
                     disabled={!gameId || !!uploading}
-                    beforeUpload={(file) => { void uploadImage(file, key, height); return false; }}
+                    beforeUpload={(file) => { void uploadImage(file, key); return false; }}
                     data-e2e-id={`filplay-${key}-upload`}
                   >
                     <Button icon={<UploadOutlined />} disabled={!gameId || !!uploading} loading={uploading === key} data-e2e-id={`filplay-${key}-upload-btn`}>{images[key] ? '更換' : '上傳'}</Button>
@@ -186,7 +212,7 @@ export default function FilplayFeaturedGameModal({ slotIndex, config, onCancel, 
                     }}
                   >移除</Button>
                 </Space>
-                <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>734 × {height}，WebP 或 PNG，500KB 以內</Text>
+                <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>建議 734 × {height}，WebP 或 PNG，500KB 以內</Text>
               </Form.Item>
             </Col>
           ))}
