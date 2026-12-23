@@ -49,6 +49,7 @@ const riskTagColor: Record<string, string> = {
 export default function MembersPage() {
   const router = useRouter();
   const [form] = Form.useForm();
+  const [modal, contextHolder] = Modal.useModal();
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [collapsed, setCollapsed] = useState(false);
   const [tagIndex, setTagIndex] = useState<{options: {value: number; label: string}[]; matched: Record<string, number[]>}>({options: [], matched: {}});
@@ -174,10 +175,25 @@ export default function MembersPage() {
 
   const filteredData = useMemo(() => filterMembers(allMembers), [filterMembers, allMembers]);
 
+  const confirmKickOffline = ({ uid, account }: MemberItem) => {
+    modal.confirm({
+      title: '踢出下線',
+      content: `確定將會員 ${account} 踢出下線？踢出後會員需重新登入。`,
+      cancelText: '取消',
+      okText: '確定',
+      cancelButtonProps: { 'data-e2e-id': 'members-kick-offline-cancel-btn' },
+      okButtonProps: { danger: true, 'data-e2e-id': 'members-kick-offline-ok-btn' },
+      onOk: () => {
+        setAllMembers(members => members.map(m => m.uid === uid ? { ...m, isOnline: false } : m));
+        message.success('已踢出下線');
+      },
+    });
+  };
+
   const onExport = () => {
     const rows = [
       ['UID', '帳號', '手機', '會員狀態', 'KYC狀態', '在線狀態'],
-      ...filterMembers(getMembers()).map(item => [
+      ...filteredData.map(item => [
         item.uid, item.account, item.phone, item.memberStatus, item.kycStatus, item.isOnline ? '在線' : '離線',
       ]),
     ];
@@ -437,6 +453,16 @@ export default function MembersPage() {
           >
             查看明細
           </Button>
+          {record.isOnline && (
+            <Button
+              data-e2e-id={`members-table-kick-offline-btn-${record.uid}`}
+              type="link" size="small" danger
+              style={{ padding: 0, height: 'auto' }}
+              onClick={() => confirmKickOffline(record)}
+            >
+              踢出下線
+            </Button>
+          )}
           <Button data-e2e-id={`members-table-unblock-btn-${record.uid}`} type="link" size="small" disabled style={{ padding: 0, height: 'auto' }}>解封</Button>
           <Button data-e2e-id={`members-table-risk-btn-${record.uid}`} type="link" size="small" danger style={{ padding: 0, height: 'auto' }}>風控</Button>
           <Button data-e2e-id={`members-table-reset-password-btn-${record.uid}`} type="link" size="small" style={{ padding: 0, height: 'auto', color: '#1668dc' }}>重置密碼</Button>
@@ -448,6 +474,7 @@ export default function MembersPage() {
 
   return (
     <div>
+      {contextHolder}
       <div style={{ marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0, color: '#e8e8e8' }}>會員列表</Title>
         <Text type="secondary">查詢與管理所有平台會員帳號、狀態與財務資料</Text>
