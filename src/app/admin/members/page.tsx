@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Card, Table, Tag, Input, Select, DatePicker, Button, Space, Typography, Form, Badge, InputNumber, Modal, Alert, message, Checkbox, Descriptions, Segmented, Tooltip, Radio, Upload,
 } from 'antd';
@@ -102,8 +102,8 @@ export default function MembersPage() {
     '累計GGR': 'ggr',
   };
 
-  const filteredData = useMemo(() => {
-    return allMembers.filter((item) => {
+  const filterMembers = useCallback((members: MemberItem[]) => {
+    return members.filter((item) => {
       if (filters.tagIds?.length) {
         if (invalidTags(filters.tagIds)) return false;
         const tags = tagIndex.matched[item.uid] ?? [];
@@ -118,6 +118,7 @@ export default function MembersPage() {
         if (searchType === 'UID' && !item.uid.includes(val)) return false;
       }
       if (filters.memberStatus && item.memberStatus !== filters.memberStatus) return false;
+      if (filters.onlineStatus === '在線' && !item.isOnline) return false;
       if (filters.agentStatus && filters.agentStatus !== '全部' && item.agentStatus !== filters.agentStatus) return false;
       if (filters.accountType && item.accountType !== filters.accountType) return false;
       if (filters.registerIP && !item.registerIP.includes(filters.registerIP)) return false;
@@ -169,7 +170,25 @@ export default function MembersPage() {
       }
       return true;
     });
-  }, [filters, allMembers, searchType, riskType, countType, batchUids, tagIndex]);
+  }, [filters, searchType, riskType, countType, batchUids, tagIndex]);
+
+  const filteredData = useMemo(() => filterMembers(allMembers), [filterMembers, allMembers]);
+
+  const onExport = () => {
+    const rows = [
+      ['UID', '帳號', '手機', '會員狀態', 'KYC狀態', '在線狀態'],
+      ...filterMembers(getMembers()).map(item => [
+        item.uid, item.account, item.phone, item.memberStatus, item.kycStatus, item.isOnline ? '在線' : '離線',
+      ]),
+    ];
+    const csv = rows.map(row => row.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '會員列表.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const onSearch = () => {
     const values = form.getFieldsValue();
@@ -459,6 +478,12 @@ export default function MembersPage() {
               <Select.Option value="Suspended">Suspended</Select.Option>
             </Select>
           </Form.Item>
+          <Form.Item name="onlineStatus" label="在線狀態" initialValue="全部" hidden={collapsed}>
+            <Select data-e2e-id="members-filter-online-status-select" style={{ width: 110 }}>
+              <Select.Option value="全部">全部</Select.Option>
+              <Select.Option value="在線">在線</Select.Option>
+            </Select>
+          </Form.Item>
           <Form.Item name="agentStatus" label="代理資格">
             <Select data-e2e-id="members-filter-agent-status-select" placeholder="全部" allowClear style={{ width: 110 }}>
               <Select.Option value="全部">全部</Select.Option>
@@ -613,7 +638,7 @@ export default function MembersPage() {
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
           <Space>
             <Button data-e2e-id="members-toolbar-create-btn" type="primary" icon={<PlusOutlined />}>新增會員</Button>
-            <Button data-e2e-id="members-toolbar-export-btn" icon={<FolderOpenOutlined />}>導出</Button>
+            <Button data-e2e-id="members-toolbar-export-btn" icon={<FolderOpenOutlined />} onClick={onExport}>導出</Button>
             <Button data-e2e-id="members-toolbar-refresh-btn" icon={<ReloadOutlined />} />
             <Button data-e2e-id="members-toolbar-density-btn" icon={<ColumnHeightOutlined />} />
             <Button data-e2e-id="members-toolbar-settings-btn" icon={<SettingOutlined />} />

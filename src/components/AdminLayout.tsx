@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
+import dynamic from 'next/dynamic';
 import { useRouter, usePathname } from 'next/navigation';
-import { Layout, Menu, Typography, Switch, Space, Avatar, Dropdown, Breadcrumb, Badge, Tooltip } from 'antd';
+import { Layout, Menu, Typography, Switch, Space, Avatar, Dropdown, Breadcrumb, Badge, Tooltip, Button } from 'antd';
 import { useCompliance } from '@/components/ComplianceContext';
 import { complianceInputFromConfig, resolveCompliance } from '@/data/clientConfigData';
+import { getCurrentOnlineCount, getOnlineCountSlot } from '@/data/onlineCountData';
 import {
   TeamOutlined,
   TagsOutlined,
@@ -43,6 +45,7 @@ import type { MenuProps } from 'antd';
 
 const { Sider, Content, Header } = Layout;
 const { Title, Text } = Typography;
+const OnlineCountTrendModal = dynamic(() => import('@/components/OnlineCountTrendModal'));
 
 type MenuItem = Required<MenuProps>['items'][number];
 
@@ -220,6 +223,34 @@ const parentBreadcrumbMap: Record<string, string> = {
   '/admin/domain-whitelist': '系統',
 };
 
+function OnlineCount() {
+  const [now, setNow] = useState(Date.now);
+  // 首次點擊才載入圖表，關閉時保留 Modal 的焦點還原行為。
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
+  const count = getCurrentOnlineCount(now);
+
+  return (
+    <>
+      <Button
+        data-e2e-id="layout-online-count"
+        type="text"
+        aria-haspopup="dialog"
+        onClick={() => { setNow(Date.now()); setOpen(true); }}
+        style={{ fontSize: 13, paddingInline: 4 }}
+      >
+        在線人數 <span style={{ color: '#52c41a' }}>{count?.toLocaleString('en-US') ?? '-'}</span>
+      </Button>
+      {open !== null && (
+        <OnlineCountTrendModal open={open} onClose={() => setOpen(false)} slot={getOnlineCountSlot(now)} />
+      )}
+    </>
+  );
+}
+
 interface AdminLayoutProps {
   children: React.ReactNode;
   isDark: boolean;
@@ -335,6 +366,7 @@ export default function AdminLayout({ children, isDark, onThemeChange }: AdminLa
             ]}
           />
           <Space size="middle">
+            {mounted && <OnlineCount />}
             {mounted && (
               <Tooltip title={`合規狀態：${compliance.label}`}>
                 <span
