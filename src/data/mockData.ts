@@ -1,3 +1,4 @@
+import { createMallGrants } from './mallData';
 import dayjs from 'dayjs';
 import { memberStatMembers, type GameType } from './memberStatsData';
 
@@ -132,7 +133,7 @@ export interface FreeSpinGrantItem {
   name: string;
   coverImage: string | null;
   playerId: string;
-  sourceType: 'activity' | 'manual';
+  sourceType: 'activity' | 'manual' | 'mall';
   sourceActivityName: string | null;
   grantType: 'open' | 'provider' | 'game';
   providerCode: string | null;
@@ -829,7 +830,7 @@ export function generateFreeSpinGrants(count: number = 60): FreeSpinGrantItem[] 
       remark: Math.random() > 0.7 ? '客服手動補發' : null,
     });
   }
-  return grants.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return [...grants, ...createMallGrants(Date.now())].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 // ==================== VIP Config ====================

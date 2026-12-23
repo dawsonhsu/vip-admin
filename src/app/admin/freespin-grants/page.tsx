@@ -1078,6 +1078,7 @@ const filteredData = useMemo(() => {
     {
       title: '來源', dataIndex: 'sourceType', width: 90,
       render: (val, record) => {
+        if (val === 'mall') return '商城兌換';
         if (val === 'activity') return <Tag color="blue">活動</Tag>;
         if (record.createdBy === 'admin (batch)') return <Tag color="gold">手動(批量)</Tag>;
         return <Tag color="green">手動</Tag>;
@@ -1230,6 +1231,7 @@ const filteredData = useMemo(() => {
             <Select data-e2e-id="freespin-grants-filter-source-type-select" placeholder="全部" allowClear style={{ width: 100 }}>
               <Select.Option value="activity">活動</Select.Option>
               <Select.Option value="manual">手動</Select.Option>
+              <Select.Option value="mall">商城兌換</Select.Option>
             </Select>
           </Form.Item>
           <Form.Item name="activityName" label="關聯活動">
@@ -1371,7 +1373,7 @@ const filteredData = useMemo(() => {
               <Descriptions.Item label="名稱">{drawerGrant.name}</Descriptions.Item>
               <Descriptions.Item label="玩家">{drawerGrant.playerId}</Descriptions.Item>
               <Descriptions.Item label="幣別">{drawerGrant.currency}</Descriptions.Item>
-              <Descriptions.Item label="來源">{drawerGrant.sourceType === 'activity' ? '活動' : drawerGrant.createdBy === 'admin (batch)' ? '手動（批量）' : '手動'}</Descriptions.Item>
+              <Descriptions.Item label="來源">{drawerGrant.sourceType === 'mall' ? '商城兌換' : drawerGrant.sourceType === 'activity' ? '活動' : drawerGrant.createdBy === 'admin (batch)' ? '手動（批量）' : '手動'}</Descriptions.Item>
               <Descriptions.Item label="批次號">{drawerGrant.batchNo || '—'}</Descriptions.Item>
               <Descriptions.Item label="關聯活動">{drawerGrant.sourceActivityName || '—'}</Descriptions.Item>
               <Descriptions.Item label="廠商事件 ID" span={2}>

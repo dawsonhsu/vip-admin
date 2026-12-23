@@ -1,0 +1,44 @@
+.mall { padding: 14px 14px 16px; color: #e8e8e8; font-size: 12px; }
+.mall button { font-family: inherit; cursor: pointer; }
+.mall button:focus-visible { outline: 2px solid #ffd700; outline-offset: 2px; }
+.mall button:disabled { cursor: default; opacity: .4; }
+.heading { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.heading h2 { margin: 0; font-size: 13px; flex: 1; }
+.heading button { background: transparent; border: none; color: #ffd700; padding: 4px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.card { border-radius: 10px; background: #1a1c23; border: 1px solid #2a2d36; overflow: hidden; display: flex; flex-direction: column; }
+.ended { opacity: .5; }
+.cardMain { width: 100%; padding: 0; border: none; text-align: left; background: transparent; color: inherit; }
+.art { aspect-ratio: 1 / .85; position: relative; display: flex; align-items: center; justify-content: center; }
+.art img { width: 75%; height: 100px; object-fit: contain; }
+.spinBadge, .stateBadge { position: absolute; padding: 3px 7px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.3); border-radius: 4px; font-size: 9px; font-weight: 700; }
+.spinBadge { right: 7px; top: 7px; color: #ffe780; }
+.stateBadge { left: 7px; bottom: 8px; color: #fff; }
+.cardName { padding: 10px 10px 0; font-size: 12px; font-weight: 600; min-height: 40px; }
+.countdown { color: #ffcf71; font-size: 10px; padding: 4px 10px 0; font-variant-numeric: tabular-nums; }
+.cardFooter { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding: 10px; gap: 6px; }
+.cardFooter strong, .price { font-size: 14px; font-weight: 800; color: #ffd700; }
+.cardFooter button { padding: 3px 10px; background: #ff3546; border: none; color: white; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.detailImages { display: flex; position: relative; border-radius: 12px; overflow-x: auto; }
+.detailImages img { width: 100%; height: 200px; object-fit: contain; flex-shrink: 0; padding: 16px; box-sizing: border-box; }
+.description { color: #a5a5b4; line-height: 1.7; }
+.row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.quantity { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+.quantity > div { display: flex; align-items: center; gap: 18px; }
+.quantity button { background: #292c38; border: 1px solid #424656; border-radius: 6px; color: white; width: 32px; height: 30px; font-size: 18px; }
+.primary, .secondary { width: 100%; padding: 12px; border-radius: 8px; font-size: 14px; font-weight: 700; }
+.primary { border: none; background: #ff3546; color: white; }
+.secondary { background: transparent; border: 1px solid #424656; color: #ccc; margin-top: 10px; }
+.detailCountdown { color: #ffd700; text-align: center; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.stateLabel { text-align: center; font-weight: 700; color: #aaa; }
+.records { display: flex; flex-direction: column; gap: 10px; }
+.record { background: #1a1c23; border: 1px solid #2a2d36; border-radius: 10px; padding: 14px; }
+.record .row { margin-bottom: 10px; }
+.record time { font-size: 11px; color: #8a8a99; }
+.successText { color: #14e65a; font-size: 11px; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 100; display: flex; align-items: center; justify-content: center; }
+.dialog { position: relative; width: 300px; background: #1a1c23; padding: 28px 20px 20px; border: 1px solid #2a2d36; border-radius: 16px; text-align: center; box-sizing: border-box; }
+.dialog h3 { font-size: 17px; }
+.dialog p { color: #a5a5b4; }
+.close { position: absolute; right: 10px; top: 10px; border: 0; background: transparent; color: #aaa; }
+.toast { position: fixed; top: 150px; left: 50%; transform: translateX(-50%); z-index: 200; max-width: 320px; padding: 12px 18px; color: white; background: #30333e; box-shadow: 0 4px 20px #0008; border-radius: 10px; text-align: center; }

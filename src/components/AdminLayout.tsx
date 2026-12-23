@@ -115,6 +115,7 @@ const menuItems: MenuItem[] = [
     icon: <NotificationOutlined />,
     label: <span data-e2e-id="layout-menu-operations">運營管理</span>,
     children: [
+      { key: '/admin/mall-management', icon: <GiftOutlined />, label: <span data-e2e-id="layout-menu-mall-management">商城管理</span> },
       { key: '/admin/client-config', icon: <MobileOutlined />, label: <span data-e2e-id="layout-menu-client-config">客戶端配置</span> },
       { key: '/admin/home-sections', icon: <AppstoreOutlined />, label: <span data-e2e-id="layout-menu-home-sections">首頁板塊配置</span> },
       { key: '/admin/filplay-home', icon: <AppstoreOutlined />, label: <span data-e2e-id="layout-menu-filplay-home">Filplay 畫面配置</span> },
@@ -170,6 +171,7 @@ const breadcrumbMap: Record<string, string> = {
   '/admin/freespin-batch-log': 'FS 批量派發紀錄',
   '/admin/freebet-campaign': 'FreeBet 活動管理',
   '/admin/game-management': '遊戲管理',
+  '/admin/mall-management': '商城管理',
   '/admin/client-config': '客戶端配置',
   '/admin/home-sections': '首頁板塊配置',
   '/admin/filplay-home': 'Filplay 畫面配置',
@@ -205,6 +207,7 @@ const parentBreadcrumbMap: Record<string, string> = {
   '/admin/freespin-batch-log': '遊戲管理',
   '/admin/freebet-campaign': '遊戲管理',
   '/admin/game-management': '遊戲管理',
+  '/admin/mall-management': '運營管理',
   '/admin/client-config': '運營管理',
   '/admin/home-sections': '運營管理',
   '/admin/filplay-home': '運營管理',
